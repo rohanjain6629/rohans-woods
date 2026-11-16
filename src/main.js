@@ -7,17 +7,21 @@ import './ui/styles.css';
 import { config } from './config.js';
 import { stops } from './content/stops.js';
 import { detectQuality } from './utils/quality.js';
+import { lerp, smoothstep } from './utils/random.js';
 import { palettes } from './scene/palette.js';
 import { createRenderer } from './scene/renderer.js';
 import { createSky } from './scene/sky.js';
-import { hillHeight, createTerrain, createTrailRibbon } from './scene/terrain.js';
-import { createTreePlaceholders } from './scene/trees/scatter.js';
+import { createMeadowShape } from './scene/meadow.js';
+import { createTerrain, createTrailRibbon, createRidgeline } from './scene/terrain.js';
+import { createForest } from './scene/trees/scatter.js';
+import { createUndergrowth } from './scene/undergrowth.js';
 import { createStopPlaceholders } from './scene/props/checkpoint.js';
 import { createTrail } from './camera/trailPath.js';
 import { createCameraRig } from './camera/cameraRig.js';
 import { createScrollController } from './scroll/scrollController.js';
 
 const params = new URLSearchParams(location.search);
+const debug = params.has('debug');
 const tier = detectQuality();
 const palette = palettes[config.palette];
 
@@ -26,29 +30,47 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(palette.horizon, config.fog.density);
 
 const sky = createSky(palette);
-scene.add(sky.mesh);
+const ridge = createRidgeline(palette);
+scene.add(sky.mesh, ridge.group);
 
 const hemiLight = new THREE.HemisphereLight(palette.hemiSky, palette.hemiGround, config.light.hemiIntensity);
 const sunLight = new THREE.DirectionalLight(palette.sunLight, config.light.sunIntensity);
 sunLight.position.copy(sky.sunDirection);
 scene.add(hemiLight, sunLight);
 
-const trail = createTrail(hillHeight);
-const terrain = createTerrain(trail, palette);
+// Everything that places things in the world shares this
+const trail = createTrail();
+const meadow = createMeadowShape(trail);
+const terrain = createTerrain(trail, meadow, palette);
+const world = { trail, meadow, terrain, palette };
+
+const forest = createForest(world, tier);
 scene.add(
   terrain.mesh,
-  createTrailRibbon(trail, palette),
-  createTreePlaceholders(trail, terrain, palette, tier),
-  createStopPlaceholders(stops, trail, terrain, palette),
+  createTrailRibbon(trail, terrain, palette),
+  forest.group,
+  createUndergrowth(world, tier),
+  createStopPlaceholders(stops, world),
 );
 
 // --- Camera, renderer, scroll ---
 const rig = createCameraRig(trail);
 const renderer = createRenderer(document.getElementById('scene'), rig.camera, tier);
+renderer.info.autoReset = false; // reset by hand so a frame's draw calls can be read after it
 const scroll = createScrollController(document.getElementById('scroll-spacer'));
 const hint = document.getElementById('scroll-hint');
 
-if (params.has('debug')) setupDebug();
+// Jump straight to a point on the trail, without the camera sweeping there
+function jumpTo(progress) {
+  scroll.jumpTo(progress);
+  rig.snap();
+}
+
+if (debug) setupDebug();
+if (debug || import.meta.env.DEV) {
+  // Hooks for scripts/screenshots.mjs
+  window.__woods = { ready: true, tier, jumpTo, info: () => ({ ...renderer.info.render }) };
+}
 
 // --- The one render loop ---
 let last = performance.now();
@@ -57,33 +79,39 @@ renderer.setAnimationLoop((now) => {
   last = now;
 
   scroll.update(dt);
-  rig.update(scroll.progress);
+  rig.update(scroll.progress, scroll.velocity, dt);
   sky.update(rig.camera);
+  ridge.update(rig.camera);
   hint.classList.toggle('is-hidden', scroll.progress > 0.005);
 
+  // The fog thins as the trail opens into the meadow
+  const { density, meadowDensity, openStart, openEnd } = config.fog;
+  scene.fog.density = lerp(density, meadowDensity, smoothstep(openStart, openEnd, scroll.progress));
+
+  renderer.info.reset();
   renderer.render(scene, rig.camera);
 });
 
 // --- Dev tuning panel (?debug). Add &p=0.5 to start partway down the trail. ---
 async function setupDebug() {
-  if (params.has('p')) scroll.jumpTo(parseFloat(params.get('p')) || 0);
+  if (params.has('p')) jumpTo(parseFloat(params.get('p')) || 0);
 
   const { default: GUI } = await import('lil-gui');
   const gui = new GUI({ title: `Rohan's Woods (${tier})` });
 
-  const readout = { progress: 0, velocity: 0, drawCalls: 0 };
+  const readout = { progress: 0, velocity: 0, drawCalls: 0, triangles: 0 };
   const stats = gui.addFolder('Readout');
-  stats.add(readout, 'progress').listen().disable();
-  stats.add(readout, 'velocity').listen().disable();
-  stats.add(readout, 'drawCalls').listen().disable();
+  for (const key of Object.keys(readout)) stats.add(readout, key).listen().disable();
   setInterval(() => {
     readout.progress = +scroll.progress.toFixed(3);
     readout.velocity = +scroll.velocity.toFixed(2);
     readout.drawCalls = renderer.info.render.calls;
+    readout.triangles = renderer.info.render.triangles;
   }, 100);
 
   const fog = gui.addFolder('Fog');
-  fog.add(config.fog, 'density', 0, 0.06, 0.0005).onChange((v) => (scene.fog.density = v));
+  fog.add(config.fog, 'density', 0, 0.05, 0.0005).name('forest density');
+  fog.add(config.fog, 'meadowDensity', 0, 0.03, 0.0005).name('meadow density');
 
   const skyFolder = gui.addFolder('Sky');
   const colors = { top: palette.skyTop, horizon: palette.horizon, sun: palette.sun };
@@ -102,18 +130,26 @@ async function setupDebug() {
   skyFolder.add(config.sky, 'sunAzimuth', -180, 180, 1).onChange(applySky);
   skyFolder.add(config.sky, 'sunSize', 0.5, 10, 0.1).onChange(applySky);
   skyFolder.add(config.sky, 'sunGlow', 0, 1, 0.01).onChange(applySky);
+  skyFolder.close();
 
   const light = gui.addFolder('Light');
   light.add(config.light, 'hemiIntensity', 0, 5, 0.05).onChange((v) => (hemiLight.intensity = v));
   light.add(config.light, 'sunIntensity', 0, 6, 0.05).onChange((v) => (sunLight.intensity = v));
+  light.add(config.trees, 'shadowOpacity', 0, 1, 0.01).onChange((v) => (forest.blobMaterial.opacity = v));
 
   const cam = gui.addFolder('Camera');
   cam.add(config.camera, 'fov', 40, 100, 1).onChange(rig.applyConfig);
   cam.add(config.camera, 'eyeHeight', 0.5, 3, 0.05);
   cam.add(config.camera, 'lookAhead', 2, 30, 0.5);
+  cam.add(config.camera, 'lookDamping', 1, 15, 0.1);
+  cam.add(config.camera, 'rollMax', 0, 8, 0.1).name('rollMax (deg)');
+  cam.add(config.camera, 'rollGain', 0, 20, 0.1);
 
   const scrollFolder = gui.addFolder('Scroll');
   scrollFolder.add(config.scroll, 'progressDamping', 1, 15, 0.1);
   scrollFolder.add(config.scroll, 'velocityDamping', 1, 15, 0.1);
   scrollFolder.add(config.scroll, 'velocityMax', 500, 6000, 50);
+  scrollFolder.close();
+
+  return gui;
 }

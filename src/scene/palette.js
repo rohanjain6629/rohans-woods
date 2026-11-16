@@ -11,20 +11,46 @@ const base = {
   sun: '#FFF4D2',
   sunLight: '#FFE0A8',
   hemiSky: '#E4E6C8',
-  hemiGround: '#4A5632',
+  hemiGround: '#6A7040',
+  ridgeNear: '#4F7470',
+  ridgeFar: '#7FA09B',
 
-  // ground
-  groundDark: '#2F4A2C',
-  groundLight: '#6F8C52',
+  // ground, by zone
+  floorPine: '#2C3F26',
+  floorPineLight: '#4C5E36',
+  litter: '#5E4B30', // needle litter under the pines
+  floorAspen: '#547B38',
+  floorAspenLight: '#8FAE52',
+  meadowGrass: '#93A84E',
+  meadowGold: '#C9BC62',
   trail: '#B99769',
-  trailDark: '#A38258',
+  trailDark: '#8C6E48',
+  shadow: '#0F1C12',
 
   // trees
   pineDeep: '#17301F',
   pineSage: '#86A877',
+  pineBark: '#73553D',
+  pineBarkDark: '#2E221A',
   aspenBark: '#EDE8DA',
   aspenMark: '#2B2B2A',
   aspenLeaf: '#B8C46A',
+  aspenLeafDark: '#7F9446',
+  aspenLeafGold: '#D8C458',
+
+  // undergrowth
+  rock: '#A8A498',
+  rockDark: '#74726A',
+  moss: '#5E7A3C',
+  deadWood: '#B5AD9C',
+  cutWood: '#C9A877',
+  fern: '#3F6B34',
+  fernLight: '#6E9A48',
+  shrub: '#35592F',
+  shrubLight: '#7C9C4C',
+  grass: '#4F7434',
+  grassTip: '#A9BE62',
+  flowers: ['#F4F1E4', '#E9C84A', '#B58BC9', '#E88B5A'],
 
   // props + UI
   wood: '#8A5A3B',
@@ -75,6 +101,10 @@ export function lerpColor(a, b, t) {
 // Mix two whole palettes key by key.
 export function lerpPalette(a, b, t) {
   const out = {};
-  for (const key of Object.keys(a)) out[key] = lerpColor(a[key], b[key], t);
+  for (const key of Object.keys(a)) {
+    out[key] = Array.isArray(a[key])
+      ? a[key].map((color, i) => lerpColor(color, b[key][i], t))
+      : lerpColor(a[key], b[key], t);
+  }
   return out;
 }

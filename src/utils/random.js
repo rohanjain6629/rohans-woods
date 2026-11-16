@@ -21,6 +21,26 @@ export function createRng(seed, label = '') {
   };
 }
 
+// Stateless 0..1 hash of two integers: the same inputs always give the same value.
+export function hash2(ix, iz, seed = 0) {
+  let h = Math.imul(ix | 0, 374761393) ^ Math.imul(iz | 0, 668265263) ^ Math.imul(seed | 0, 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+// Smooth 0..1 noise over the plane (one octave of value noise).
+export function valueNoise(x, z, seed = 0) {
+  const ix = Math.floor(x);
+  const iz = Math.floor(z);
+  const fx = x - ix;
+  const fz = z - iz;
+  const sx = fx * fx * (3 - 2 * fx);
+  const sz = fz * fz * (3 - 2 * fz);
+  const top = lerp(hash2(ix, iz, seed), hash2(ix + 1, iz, seed), sx);
+  const bottom = lerp(hash2(ix, iz + 1, seed), hash2(ix + 1, iz + 1, seed), sx);
+  return lerp(top, bottom, sz);
+}
+
 export const lerp = (a, b, t) => a + (b - a) * t;
 
 export const clamp = (v, min, max) => Math.min(max, Math.max(min, v));

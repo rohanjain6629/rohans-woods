@@ -20,11 +20,13 @@ A personal website that is one continuous, scroll-driven **3D first-person run t
 | Build tool | Vite, vanilla JavaScript (ES modules), no framework |
 | 3D | Three.js |
 | Scroll | GSAP + ScrollTrigger |
+| Post-processing | `EffectComposer` from `three/addons` (film grain + vignette pass, switchable in `?debug`) |
 | Dev tuning | lil-gui (dev only, shown with `?debug` in the URL) |
+| Screenshots | Playwright (dev only): `npm run screenshots -- docs/screenshots/<name>` with the dev server running |
 | Fonts | `@fontsource/alfa-slab-one` (signs, card titles), `@fontsource/inter` (body text) |
 | Hosting | Vercel, auto-deployed from the GitHub repo |
 
-Ask Rohan before adding any other dependency. Lenis (smooth scrolling) is a likely future candidate; don't add it without asking.
+`three/addons` and Playwright (dev) are approved. Ask Rohan before adding any other dependency. Lenis (smooth scrolling) is a likely future candidate; don't add it without asking.
 
 ## Commands
 
@@ -33,6 +35,7 @@ npm install        # install dependencies
 npm run dev        # local dev server (http://localhost:5173)
 npm run build      # production build to dist/
 npm run preview    # serve the production build locally
+npm run screenshots -- docs/screenshots/phase3   # headed Chromium: 9 stills along the trail + fps + draw calls
 ```
 
 ## Repo structure
@@ -47,7 +50,10 @@ rohans-woods/
 ├── public/
 │   └── favicon.svg            # (later: resume.pdf)
 ├── docs/
-│   └── references/            # Rohan's reference images, gitignored (copyrighted, inspiration only)
+│   ├── references/            # Rohan's reference images, gitignored (copyrighted, inspiration only)
+│   └── screenshots/           # per-phase stills taken by scripts/screenshots.mjs (committed)
+├── scripts/
+│   └── screenshots.mjs        # Playwright: stills at fixed trail positions, fps and draw-call report
 └── src/
     ├── main.js                # entry: sets up renderer, scene, loop; wires modules together
     ├── config.js              # ALL tunable numbers: palettes, fog, speeds, counts, quality tiers
@@ -56,9 +62,14 @@ rohans-woods/
     ├── scene/
     │   ├── renderer.js        # WebGLRenderer, resize handling, pixel-ratio cap
     │   ├── sky.js             # gradient sky dome + sun disc
-    │   ├── terrain.js         # ground, rolling hills, trail ribbon mesh
+    │   ├── terrain.js         # ground, rolling hills, trail ribbon mesh, distant ridgeline
     │   ├── palette.js         # palette definitions + lerp helpers (time-of-day wiring is a LATER task)
-    │   ├── foliage.js         # grass, ferns, bushes (instanced, near the trail)
+    │   ├── zones.js           # forest-zone weights along the trail (pines / aspens / thinning / meadow)
+    │   ├── textures.js        # procedural grain CanvasTexture + the shared flat-shaded material
+    │   ├── meadow.js          # meadow clearing shape, lookout hill, swaying meadow grass + flower patches
+    │   ├── undergrowth.js     # instanced rocks, boulders, fallen logs, stumps, dead snags
+    │   ├── foliage.js         # grass clumps, ferns, shrubs, wildflowers (instanced, wind-swayed)
+    │   ├── postfx.js          # EffectComposer: film grain + vignette
     │   ├── lightShafts.js     # god-ray planes
     │   ├── particles.js       # drifting leaves, dust motes
     │   ├── trees/
@@ -83,6 +94,7 @@ rohans-woods/
     │   └── styles.css
     └── utils/
         ├── quality.js         # device-tier detection (high / medium / low)
+        ├── geometry.js        # vertex-color painting, vertex displacement and merge helpers
         └── random.js          # seeded RNG so the forest is identical on every load
 ```
 
@@ -90,7 +102,7 @@ rohans-woods/
 
 - **One render loop** in `main.js`. Each frame: read `progress` and `velocity` from `scrollController`, update `cameraRig`, `gait`, particles and UI, then render.
 - **Scroll model:** a fixed full-screen `<canvas>` sits behind a tall invisible spacer div (start around `800vh`). ScrollTrigger scrubs `progress` from 0 to 1 over the spacer. Velocity comes from `self.getVelocity()`, normalized and smoothed (lerp), and drives run speed.
-- **Trail:** `trailPath.js` defines a gently winding `CatmullRomCurve3`. The camera samples `getPointAt(progress)` and looks at `getPointAt(progress + lookAhead)`. Stops are defined by their `t` (0..1) on this curve.
+- **Trail:** `trailPath.js` builds a winding `CatmullRomCurve3` from hand-placed control points in `config.js` (`[distance, lateral offset, height]`). It has **at least 6 bends alternating left and right, including 2 tight S-curves**, plus gentle rises and dips (max about 3 units). It never doubles back in z. `trail.nearest(x, z)` gives the true distance to the trail, which terrain flattening and every scatter use to keep the corridor clear on bends. The camera samples `getPointAt(progress)` and looks at `getPointAt(progress + lookAhead)`. Stops are defined by their `t` (0..1) on this curve.
 - **Paws** are children of the camera, so they stay fixed in the view.
 - **Content is data:** scene code reads `src/content/stops.js` and never hardcodes achievement text.
 - **Tunables live in `config.js`.** No magic numbers scattered in scene files. Expose the important ones in lil-gui under `?debug` so Rohan can tweak the look live.
@@ -101,7 +113,13 @@ rohans-woods/
 
 **Hard rules**
 - **All art is made in code.** Build geometry from primitives and merged/instanced meshes. No downloaded models or textures unless Rohan adds them. Never use actual Firewatch assets; they're inspiration only.
-- **Flat shading:** `MeshLambertMaterial({ flatShading: true })` or `MeshToonMaterial`. Use vertex colors for variation, not texture maps.
+- **Flat shading:** `MeshLambertMaterial({ flatShading: true })` or `MeshToonMaterial`. Use vertex colors for variation. The only texture maps allowed are procedural `CanvasTexture`s made in code (no image files).
+- **Texture everywhere. The forest must never look clean or empty.** Still flat-shaded and code-generated:
+  - per-vertex / per-face color noise on ground, trunks, rocks and canopies;
+  - a subtle procedural grain `CanvasTexture` on ground and bark;
+  - bark streaks on pines and dark eye marks on aspens;
+  - instanced undergrowth off the trail: rocks, fallen logs, stumps, dead snags, ferns, shrubs, grass clumps, small wildflowers;
+  - a subtle film-grain + vignette post pass (`EffectComposer`), which `?debug` can switch off.
 - **Fog does the heavy lifting:** use `FogExp2`, with the fog color matched to the sky's horizon color, so distant trees dissolve into the sky. The depth and mood come from this.
 - **No real-time shadows.** Fake grounding with dark blob-shadow decals under trees and props.
 - **Sign text:** draw it onto a `CanvasTexture` (Alfa Slab One), not `TextGeometry`.
@@ -123,22 +141,25 @@ rohans-woods/
 
 **Forest zones along the trail** (progress ranges are tunable)
 1. `0.00–0.30` **Trailhead pines:** welcome sign, warm light, light shafts through the canopy.
-2. `0.30–0.70` **Aspen grove:** white trunks, bright yellow-green canopy, tall grass along the trail.
-3. `0.70–1.00` **Pines toward the lookout:** the trees open into a clearing, and the lookout tower rises ahead.
+2. `0.30–0.65` **Aspen grove:** white trunks, bright yellow-green canopy, tall grass along the trail.
+3. `0.65–0.82` **Pines thinning:** the pines return, then thin out toward the meadow.
+4. `0.82–1.00` **Meadow:** the trail crests a small rise and the view opens into a large clearing (at least about 150 units across) ringed by treeline: waist-high swaying instanced grass, wildflower patches, scattered boulders, 1–2 lone trees, a distant ridgeline beyond the far treeline, and open sky. The fog thins here so the far treeline reads. The lookout tower stands on a low hill in the meadow at the trail's end.
 
 **Atmosphere**
 - **Light shafts:** large transparent planes or cones with additive blending and a soft vertical falloff, angled diagonally. Fade their opacity slowly so they "breathe."
 - **Particles:** a few drifting leaves and dust motes caught in the light. Their speed relative to the camera increases with run speed.
-- **Ground:** a plane with vertex-color noise. The trail is a lighter dirt ribbon mesh following the curve, with instanced grass and ferns along its edges.
+- **Ground:** a mesh with per-face color noise that changes by zone (needle litter under pines, bright grass under aspens, golden grass in the meadow) plus the grain texture. The trail is a lighter dirt ribbon mesh following the curve, with instanced grass and ferns along its edges.
+- **Distant ridgeline:** two layered low-poly silhouettes that follow the camera like the sky, unfogged, fading to the horizon color at their base.
+- **Post pass:** subtle film grain and vignette. Keep it subtle; it should add tooth, not noise.
 
-**The lookout tower (ending):** a wooden tower on stilts in a clearing. The camera climbs or enters the cab. The interior is warm and cluttered in the way of the reference image: windows looking out over the forest, a desk, a pennant, and posters pinned to the walls. Each poster or object becomes a clickable link (résumé, email, LinkedIn, GitHub). Build the exterior first and the interior second.
+**The lookout tower (ending):** a wooden tower on stilts, on a low hill in the meadow at the trail's end (a gray box until Phase 6). The camera climbs or enters the cab. The interior is warm and cluttered in the way of the reference image: windows looking out over the forest, a desk, a pennant, and posters pinned to the walls. Each poster or object becomes a clickable link (résumé, email, LinkedIn, GitHub). Build the exterior first and the interior second.
 
 ## Camera feel
 
 - Eye height about `1.2` units (a bear on all fours), FOV `70`.
 - **Head bob** is synced to the gait phase. Its vertical amplitude scales with speed.
 - **FOV kick:** FOV increases slightly (up to about `+8`) at high speed and eases back down. This is the "zooming in as we sprint" feeling.
-- **Roll:** the camera leans slightly into curves of the trail.
+- **Roll:** the camera leans slightly into curves of the trail, capped at about 4 degrees. The look direction is smoothed so the S-curves never whip the view.
 - **At stops:** the camera eases to a slow pace and turns toward the checkpoint prop. After the stop it speeds back up.
 - All camera motion is smoothed. Nothing should ever snap or jitter.
 
@@ -183,13 +204,13 @@ export const stops = [
 
 Do these in order. Each phase must end with something that runs. Commit at the end of each phase and stop for Rohan to review before starting the next.
 
-- [ ] **Phase 0: Scaffold.** Vite project, dependencies, folder structure as above, blank Three.js canvas rendering a sky color, `.gitignore` (including `docs/references/`). Push to GitHub. Rohan connects Vercel.
-- [ ] **Phase 1: Gray-box run.** Terrain, trail ribbon, trail curve, scroll controller and camera moving along the trail. Fog and sky gradient. Placeholder boxes for trees and stops.
-- [ ] **Phase 2: The forest.** Pine and aspen builders, instanced scatter, the three zones, palette and lighting. This is the main art phase: iterate until it reads like the references.
-- [ ] **Phase 3: Atmosphere.** Light shafts, particles, grass and ferns, final color and fog tuning.
-- [ ] **Phase 4: Bear paws.** Paw meshes, forward-kinematics gait, head bob, FOV kick, roll.
+- [x] **Phase 0: Scaffold.** Vite project, dependencies, folder structure as above, blank Three.js canvas rendering a sky color, `.gitignore` (including `docs/references/`). Push to GitHub. Rohan connects Vercel.
+- [x] **Phase 1: Gray-box run.** Terrain, trail ribbon, trail curve, scroll controller and camera moving along the trail. Fog and sky gradient. Placeholder boxes for trees and stops.
+- [ ] **Phase 2: The forest.** Windier trail (6+ bends, 2 tight S-curves, rises and dips) with smoothed look-ahead and capped roll. Pine and aspen builders with bark streaks and eye marks, instanced scatter with blob shadows, the four zones including the meadow clearing, lookout hill and distant ridgeline, zone-colored ground, grain texture, rocks / boulders / logs / stumps / snags, palette and lighting. This is the main art phase: iterate until it reads like the references.
+- [ ] **Phase 3: Atmosphere.** Light shafts, drifting leaves and dust, grass clumps / ferns / shrubs / wildflowers, swaying meadow grass and flower patches, film-grain + vignette pass, final color and fog tuning.
+- [ ] **Phase 4: Bear paws.** Paw meshes, forward-kinematics gait, head bob, FOV kick (roll already landed in Phase 2).
 - [ ] **Phase 5: Stops.** Welcome sign, checkpoint props, camera easing at stops, the paper stop card, the paws holding up the card.
-- [ ] **Phase 6: Ending and navigation.** Lookout tower (exterior, then interior with links) and the paper trail map nav.
+- [ ] **Phase 6: Ending and navigation.** Lookout tower on the meadow hill (exterior, then interior with links) and the paper trail map nav.
 - [ ] **Phase 7: Polish and ship.** Quality tiers, mobile pass, reduced motion, loading screen, Lighthouse check, production deploy.
 
 ## Later backlog (don't start these unless Rohan asks)
@@ -208,7 +229,7 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 
 ## Working rules for Claude Code
 
-- **Look at what you build.** After any visual change, run the dev server and check the result (take a screenshot if you have a browser tool). Rohan judges the look, so show him before moving on.
+- **Look at what you build.** After any visual change, run the dev server and check the result with `npm run screenshots` (headed Chromium, so the real GPU is used), and view the stills. Rohan judges the look, so show him before moving on.
 - Keep commits small and descriptive. One phase = one or more commits, then stop for review.
 - Put tunables in `config.js` and expose the important ones in the `?debug` panel.
 - Use the seeded RNG for anything random in the scene.

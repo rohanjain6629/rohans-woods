@@ -1,48 +1,43 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { createRng, smoothstep } from '../utils/random.js';
 
-const LOOKUP_SAMPLES = 1024;
+const LOOKUP_SAMPLES = 2048;
 
-// The trail as a gently winding CatmullRomCurve3. It starts at the origin and
-// heads toward -Z. `baseHeight(x, z)` gives the rolling-hill height it rides on.
-export function createTrail(baseHeight) {
-  const { length, pointSpacing, wander, straightStart } = config.trail;
-  const rng = createRng(config.seed, 'trail');
-
-  // Winding = a few sine waves with seeded phases
-  const waves = [
-    { freq: 0.018, amp: 0.6 },
-    { freq: 0.037, amp: 0.3 },
-    { freq: 0.071, amp: 0.1 },
-  ].map((w) => ({ ...w, phase: rng() * Math.PI * 2 }));
-
-  const points = [];
-  const count = Math.round(length / pointSpacing);
-  for (let i = 0; i <= count; i++) {
-    const dist = (i / count) * length;
-    let x = 0;
-    for (const w of waves) x += w.amp * Math.sin(w.freq * dist + w.phase);
-    x *= wander * smoothstep(0, straightStart, dist);
-    const z = -dist;
-    points.push(new THREE.Vector3(x, baseHeight(x, z), z));
-  }
-
+// The trail as a winding CatmullRomCurve3 through the hand-placed control
+// points in config.trail.points. It starts at the origin and heads toward -Z,
+// and never doubles back in z, which keeps the lookups below cheap.
+export function createTrail() {
+  const points = config.trail.points.map(([dist, x, y]) => new THREE.Vector3(x, y, -dist));
   const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
-  curve.arcLengthDivisions = 2000;
+  curve.arcLengthDivisions = 3000;
   curve.updateArcLengths();
 
-  // Lookup table by z (the trail never doubles back in z), so terrain and
-  // scatter can ask "where is the trail at this z?" cheaply.
-  const xs = new Float32Array(LOOKUP_SAMPLES + 1);
-  const ys = new Float32Array(LOOKUP_SAMPLES + 1);
-  const zs = new Float32Array(LOOKUP_SAMPLES + 1);
+  // Evenly spaced samples along the curve
+  const N = LOOKUP_SAMPLES;
+  const xs = new Float32Array(N + 1);
+  const ys = new Float32Array(N + 1);
+  const zs = new Float32Array(N + 1);
   const p = new THREE.Vector3();
-  for (let i = 0; i <= LOOKUP_SAMPLES; i++) {
-    curve.getPointAt(i / LOOKUP_SAMPLES, p);
+  for (let i = 0; i <= N; i++) {
+    curve.getPointAt(i / N, p);
     xs[i] = p.x;
     ys[i] = p.y;
     zs[i] = p.z;
+    if (i > 0 && zs[i] >= zs[i - 1]) console.warn('Trail doubles back in z near progress', i / N);
+  }
+
+  // Index of the sample at or just before z (samples run toward -Z)
+  function indexAtZ(z) {
+    if (z >= zs[0]) return 0;
+    if (z <= zs[N]) return N - 1;
+    let lo = 0;
+    let hi = N;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (zs[mid] >= z) lo = mid;
+      else hi = mid;
+    }
+    return lo;
   }
 
   const sample = { x: 0, y: 0, u: 0 };
@@ -50,31 +45,49 @@ export function createTrail(baseHeight) {
   // Trail center at a given z: { x, y, u } where u is progress (0..1).
   // Clamps to the ends. Returns a shared object; copy what you need.
   function sampleAtZ(z) {
-    let lo = 0;
-    let f = 0;
-    if (z <= zs[LOOKUP_SAMPLES]) {
-      lo = LOOKUP_SAMPLES - 1;
-      f = 1;
-    } else if (z < zs[0]) {
-      let hi = LOOKUP_SAMPLES;
-      while (hi - lo > 1) {
-        const mid = (lo + hi) >> 1;
-        if (zs[mid] >= z) lo = mid;
-        else hi = mid;
-      }
-      f = (zs[lo] - z) / (zs[lo] - zs[lo + 1]);
-    }
+    const lo = indexAtZ(z);
+    const f = THREE.MathUtils.clamp((zs[lo] - z) / (zs[lo] - zs[lo + 1]), 0, 1);
     sample.x = xs[lo] + (xs[lo + 1] - xs[lo]) * f;
     sample.y = ys[lo] + (ys[lo + 1] - ys[lo]) * f;
-    sample.u = (lo + f) / LOOKUP_SAMPLES;
+    sample.u = (lo + f) / N;
     return sample;
+  }
+
+  const hit = { dist: Infinity, y: 0, u: 0 };
+
+  // True nearest point on the trail: { dist, y, u }. Exact within
+  // config.trail.searchRadius; beyond it, dist is Infinity.
+  function nearest(x, z, out = hit) {
+    const R = config.trail.searchRadius;
+    const from = indexAtZ(z + R);
+    const to = indexAtZ(z - R) + 1;
+    let best = R * R;
+    let bestIndex = -1;
+    for (let i = from; i <= to; i++) {
+      const dx = xs[i] - x;
+      const dz = zs[i] - z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < best) {
+        best = d2;
+        bestIndex = i;
+      }
+    }
+    if (bestIndex < 0) {
+      out.dist = Infinity;
+      return out;
+    }
+    out.dist = Math.sqrt(best);
+    out.y = ys[bestIndex];
+    out.u = bestIndex / N;
+    return out;
   }
 
   return {
     curve,
     length: curve.getLength(),
     startZ: zs[0],
-    endZ: zs[LOOKUP_SAMPLES],
+    endZ: zs[N],
     sampleAtZ,
+    nearest,
   };
 }
