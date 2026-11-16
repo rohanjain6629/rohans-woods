@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.vercel/
+.DS_Store
+*.local
+
+# Rohan's reference images: copyrighted, inspiration only
+docs/references/

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Rohan's Woods: a scroll-driven run through a stylized forest." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Rohan's Woods</title>
+  </head>
+  <body>
+    <canvas id="scene" aria-hidden="true"></canvas>
+
+    <!-- Tall invisible spacer: scrolling it drives the run. Height is set from config. -->
+    <div id="scroll-spacer"></div>
+
+    <!-- HTML overlays (stop card, trail map) mount here in later phases. -->
+    <div id="ui">
+      <p id="scroll-hint">Scroll to run</p>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
