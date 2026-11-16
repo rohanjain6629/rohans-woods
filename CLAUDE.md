@@ -82,6 +82,7 @@ rohans-woods/
     │       └── lookout.js     # fire lookout tower (exterior + interior)
     ├── camera/
     │   ├── trailPath.js       # the trail as a CatmullRomCurve3
+    │   ├── stopEasing.js      # scroll progress ↔ trail progress: slow zones at stops, card and gaze weights
     │   └── cameraRig.js       # follows the path: look-ahead, head bob, roll on curves, FOV kick, stop easing
     ├── bear/
     │   ├── paws.js            # paw meshes built from primitives, parented to the camera
@@ -160,7 +161,7 @@ rohans-woods/
 - **Head bob** is synced to the gait phase. Its vertical amplitude scales with speed.
 - **FOV kick:** FOV increases slightly (up to about `+8`) at high speed and eases back down. This is the "zooming in as we sprint" feeling.
 - **Roll:** the camera leans slightly into curves of the trail, capped at about 4 degrees. The look direction is smoothed so the S-curves never whip the view.
-- **At stops:** the camera eases to a slow pace and turns toward the checkpoint prop. After the stop it speeds back up.
+- **At stops:** the camera eases to a slow pace and turns toward the checkpoint prop. After the stop it speeds back up. This is done by stretching the scroll near each stop (`stopEasing.js`), so scroll progress and trail progress are different numbers; stops' `t` values are trail progress.
 - All camera motion is smoothed. Nothing should ever snap or jitter.
 
 ## Bear animation
@@ -172,7 +173,7 @@ The bear is two front paws in first person. Each paw is built from primitives: a
 - The left and right paws are half a cycle apart (phase offset π).
 - Speed (from scroll velocity) controls both the cycle **frequency** and the swing **amplitude**.
 - At zero speed the paws rest just below the frame with a subtle breathing sway.
-- **Stop pose:** the paws rise into view and "hold up" the stop card. This is an HTML overlay that slides up in sync with the paws.
+- **Stop pose:** the paws rise into view and "hold up" the stop card. This is an HTML overlay that slides up in sync with the paws; each frame the paws are placed on the card's on-screen edges, so they follow it at any window size. Trees and other tall scatter are kept off the stop props and out of the sightline from each stop to its prop.
 
 ### Rohan's bear animation notes
 > _TODO: Rohan will add detailed notes here. Until then, use the starting implementation above._
@@ -209,7 +210,7 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 - [x] **Phase 2: The forest.** Windier trail (6+ bends, 2 tight S-curves, rises and dips) with smoothed look-ahead and capped roll. Pine and aspen builders with bark streaks and eye marks, instanced scatter with blob shadows, the four zones including the meadow clearing, lookout hill and distant ridgeline, zone-colored ground, grain texture, rocks / boulders / logs / stumps / snags, palette and lighting. This is the main art phase: iterate until it reads like the references.
 - [x] **Phase 3: Atmosphere.** Light shafts, drifting leaves and dust, grass clumps / ferns / shrubs / wildflowers, swaying meadow grass and flower patches, film-grain + vignette pass, final color and fog tuning.
 - [x] **Phase 4: Bear paws.** Paw meshes, forward-kinematics gait, head bob, FOV kick (roll already landed in Phase 2).
-- [ ] **Phase 5: Stops.** Welcome sign, checkpoint props, camera easing at stops, the paper stop card, the paws holding up the card.
+- [x] **Phase 5: Stops.** Welcome sign, checkpoint props, camera easing at stops, the paper stop card, the paws holding up the card.
 - [ ] **Phase 6: Ending and navigation.** Lookout tower on the meadow hill (exterior, then interior with links) and the paper trail map nav.
 - [ ] **Phase 7: Polish and ship.** Quality tiers, mobile pass, reduced motion, loading screen, Lighthouse check, production deploy.
 
