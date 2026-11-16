@@ -8,14 +8,13 @@ import { buildPineGeometry } from './pine.js';
 import { buildAspenGeometry } from './aspen.js';
 
 const TAU = Math.PI * 2;
-const near = { dist: 0, y: 0, u: 0 };
 // Shared between calls: copy what you need inside place()
 const spot = { x: 0, y: 0, z: 0, u: 0, dist: 0 };
 
 function offer(world, x, z, u, minDist, place) {
   const { trail, terrain } = world;
   if (x < terrain.xMin + 2 || x > terrain.xMax - 2 || z < terrain.zMin + 2 || z > terrain.zMax - 2) return;
-  const dist = trail.nearest(x, z, near).dist;
+  const dist = trail.clearance(x, z);
   if (dist < minDist) return; // inside the trail corridor (true distance, so bends stay clear)
   spot.x = x;
   spot.z = z;
@@ -26,16 +25,18 @@ function offer(world, x, z, u, minDist, place) {
 }
 
 // Random spots beside the trail, crowding it more as `falloff` rises.
-// where: 'forest' skips the meadow clearing, 'any' doesn't.
-export function scatterAlongTrail(world, rng, { count, minDist, maxDist, falloff = 1, where = 'forest' }, place) {
+// where: 'forest' skips the meadow clearing, 'meadow' keeps only it, 'any' takes both.
+// zFrom / zTo narrow the stretch of trail covered (defaults: the whole ground).
+export function scatterAlongTrail(world, rng, opts, place) {
   const { trail, terrain, meadow } = world;
+  const { count, minDist, maxDist, falloff = 1, where = 'forest', zFrom = terrain.zMax, zTo = terrain.zMin } = opts;
   for (let i = 0; i < count; i++) {
-    const z = lerp(terrain.zMax, terrain.zMin, rng());
+    const z = lerp(zFrom, zTo, rng());
     const sideSign = rng() < 0.5 ? -1 : 1;
     const lateral = minDist + Math.pow(rng(), falloff) * (maxDist - minDist);
     const s = trail.sampleAtZ(z);
     const x = s.x + sideSign * lateral;
-    if (where === 'forest' && meadow.signedDist(x, z) < 0) continue;
+    if (where !== 'any' && meadow.signedDist(x, z) < 0 !== (where === 'meadow')) continue;
     offer(world, x, z, s.u, minDist, place);
   }
 }

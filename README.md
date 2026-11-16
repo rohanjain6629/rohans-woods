@@ -16,5 +16,7 @@ Dev helpers:
 - `?debug` shows the tuning panel (fog, sky, camera, scroll).
 - `?debug&p=0.5` starts halfway down the trail.
 - `?quality=low|medium|high` overrides the detected quality tier.
+- `npm run screenshots -- docs/screenshots/<name>` (dev server running) takes nine stills along the trail in headed Chromium and reports fps and draw calls.
+- `node scripts/probe.mjs <outDir> <t> [t...]` takes stills at any trail positions.
 
 See `CLAUDE.md` for the architecture, art direction and build phases.

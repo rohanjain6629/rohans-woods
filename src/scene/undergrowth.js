@@ -49,7 +49,7 @@ function buildLog(palette, seed) {
   paint(shell, (v, c, i) => {
     const column = Math.round((Math.atan2(v.z, v.x) / TAU) * sides);
     c.copy(barkDark).lerp(bark, hash2(column, 0, seed) * 0.7 + hash2(Math.floor(i / 3), 1, seed) * 0.3);
-    if (v.x > 0.12) c.lerp(moss, hash2(Math.floor(i / 3), 2, seed) * 0.8); // +x becomes the top
+    if (v.x > 0.12) c.lerp(moss, hash2(Math.floor(i / 3), 2, seed) * 0.5); // +x becomes the top
   });
   scaleUv(shell, 3, 1);
 
@@ -69,7 +69,7 @@ function buildStump(palette, seed) {
   const shell = prepare(new THREE.CylinderGeometry(0.36, 0.55, 0.8, sides, 1, true)).translate(0, 0.4, 0);
   paint(shell, (v, c) => {
     const column = Math.round((Math.atan2(v.z, v.x) / TAU) * sides);
-    c.copy(barkDark).lerp(bark, hash2(column, 0, seed));
+    c.copy(barkDark).lerp(bark, 0.45 + hash2(column, 0, seed) * 0.55);
   });
   scaleUv(shell, 3, 0.5);
   const top = prepare(new THREE.CircleGeometry(0.36, sides)).rotateX(-Math.PI / 2).translate(0, 0.8, 0);
@@ -127,7 +127,8 @@ export function createUndergrowth(world, tier) {
 
   // Rocks: small beside the trail, larger further out
   const rocks = [];
-  const addRock = (s, size) => {
+  // glow lifts boulders that sit backlit in the open meadow
+  const addRock = (s, size, glow = 1) => {
     rocks.push({
       x: s.x,
       y: s.y - size * 0.1,
@@ -136,7 +137,7 @@ export function createUndergrowth(world, tier) {
       sy: size * lerp(0.7, 1.2, rng()),
       sz: size * lerp(0.8, 1.4, rng()),
       ry: rng() * TAU,
-      color: tint(),
+      color: tint().multiplyScalar(glow),
     });
   };
   scatterAlongTrail(world, rng, { count: n(u.rocks), minDist: 2, maxDist: 42, falloff: 1.8 }, (s) => {
@@ -144,21 +145,21 @@ export function createUndergrowth(world, tier) {
   });
   // Boulders scattered across the meadow
   scatterInMeadow(world, rng, { count: n(u.boulders), minDist: 6 }, (s) => {
-    addRock(s, Math.min(lerp(1.2, 3.2, rng() ** 1.5), (s.dist - 2.5) * 0.6));
+    addRock(s, Math.min(lerp(1.2, 3.2, rng() ** 1.5), (s.dist - 2.5) * 0.6), 1.35);
   });
   group.add(buildInstances(buildRock(palette, 7), material, rocks));
 
   // Fallen logs: far enough out that neither end reaches the trail
   const logs = [];
-  scatterAlongTrail(world, rng, { count: n(u.logs), minDist: 6.5, maxDist: 40, falloff: 1.6 }, (s) => {
+  scatterAlongTrail(world, rng, { count: n(u.logs), minDist: 8.5, maxDist: 42, falloff: 1.4 }, (s) => {
     const thickness = lerp(0.8, 1.4, rng());
-    logs.push({ x: s.x, y: s.y, z: s.z, sx: lerp(4, 9, rng()), sy: thickness, sz: thickness, ry: rng() * TAU, color: tint() });
+    logs.push({ x: s.x, y: s.y, z: s.z, sx: lerp(4, 7.5, rng()), sy: thickness, sz: thickness, ry: rng() * TAU, color: tint() });
   });
   group.add(buildInstances(buildLog(palette, 11), material, logs));
 
   const stumps = [];
-  scatterAlongTrail(world, rng, { count: n(u.stumps), minDist: 2.8, maxDist: 36, falloff: 1.6 }, (s) => {
-    const size = lerp(0.7, 1.5, rng());
+  scatterAlongTrail(world, rng, { count: n(u.stumps), minDist: 5, maxDist: 38, falloff: 1.4 }, (s) => {
+    const size = lerp(0.7, 1.2, rng());
     stumps.push({ x: s.x, y: s.y - 0.1, z: s.z, sx: size, sy: lerp(0.6, 1.4, rng()), sz: size, ry: rng() * TAU, color: tint() });
   });
   group.add(buildInstances(buildStump(palette, 13), material, stumps));

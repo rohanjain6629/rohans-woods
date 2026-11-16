@@ -11,10 +11,14 @@ import { lerp, smoothstep } from './utils/random.js';
 import { palettes } from './scene/palette.js';
 import { createRenderer } from './scene/renderer.js';
 import { createSky } from './scene/sky.js';
-import { createMeadowShape } from './scene/meadow.js';
+import { createMeadowShape, createMeadowCover } from './scene/meadow.js';
 import { createTerrain, createTrailRibbon, createRidgeline } from './scene/terrain.js';
 import { createForest } from './scene/trees/scatter.js';
 import { createUndergrowth } from './scene/undergrowth.js';
+import { createFoliage, updateWind } from './scene/foliage.js';
+import { createLightShafts } from './scene/lightShafts.js';
+import { createParticles } from './scene/particles.js';
+import { createPostFx } from './scene/postfx.js';
 import { createStopPlaceholders } from './scene/props/checkpoint.js';
 import { createTrail } from './camera/trailPath.js';
 import { createCameraRig } from './camera/cameraRig.js';
@@ -45,18 +49,25 @@ const terrain = createTerrain(trail, meadow, palette);
 const world = { trail, meadow, terrain, palette };
 
 const forest = createForest(world, tier);
+const shafts = createLightShafts(world, sky, tier);
+const particles = createParticles(world, tier);
 scene.add(
   terrain.mesh,
   createTrailRibbon(trail, terrain, palette),
   forest.group,
   createUndergrowth(world, tier),
+  createFoliage(world, tier),
+  createMeadowCover(world, tier),
   createStopPlaceholders(stops, world),
+  shafts.mesh,
+  particles.group,
 );
 
 // --- Camera, renderer, scroll ---
 const rig = createCameraRig(trail);
 const renderer = createRenderer(document.getElementById('scene'), rig.camera, tier);
-renderer.info.autoReset = false; // reset by hand so a frame's draw calls can be read after it
+renderer.info.autoReset = false; // reset by hand so a frame's draw calls (all passes) can be read after it
+const postfx = createPostFx(renderer, scene, rig.camera);
 const scroll = createScrollController(document.getElementById('scroll-spacer'));
 const hint = document.getElementById('scroll-hint');
 
@@ -74,9 +85,11 @@ if (debug || import.meta.env.DEV) {
 
 // --- The one render loop ---
 let last = performance.now();
+let time = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
+  time += dt;
 
   scroll.update(dt);
   rig.update(scroll.progress, scroll.velocity, dt);
@@ -88,8 +101,13 @@ renderer.setAnimationLoop((now) => {
   const { density, meadowDensity, openStart, openEnd } = config.fog;
   scene.fog.density = lerp(density, meadowDensity, smoothstep(openStart, openEnd, scroll.progress));
 
+  updateWind(time);
+  shafts.update(time, scene.fog.density);
+  particles.update(time, dt, rig.camera, renderer, scroll.velocity, scroll.progress, scene.fog.density);
+
   renderer.info.reset();
-  renderer.render(scene, rig.camera);
+  if (config.post.enabled) postfx.render(time, dt);
+  else renderer.render(scene, rig.camera);
 });
 
 // --- Dev tuning panel (?debug). Add &p=0.5 to start partway down the trail. ---
@@ -136,6 +154,16 @@ async function setupDebug() {
   light.add(config.light, 'hemiIntensity', 0, 5, 0.05).onChange((v) => (hemiLight.intensity = v));
   light.add(config.light, 'sunIntensity', 0, 6, 0.05).onChange((v) => (sunLight.intensity = v));
   light.add(config.trees, 'shadowOpacity', 0, 1, 0.01).onChange((v) => (forest.blobMaterial.opacity = v));
+
+  const air = gui.addFolder('Atmosphere');
+  air.add(config.post, 'enabled').name('film grain + vignette');
+  air.add(config.post, 'grain', 0, 0.2, 0.005);
+  air.add(config.post, 'vignette', 0, 1, 0.01);
+  air.add(config.shafts, 'opacity', 0, 0.6, 0.01).name('light shafts');
+  air.add(config.wind, 'strength', 0, 0.4, 0.005).name('wind strength');
+  air.add(config.wind, 'speed', 0, 3, 0.05).name('wind speed');
+  air.add(config.particles, 'dustSize', 0, 0.3, 0.005);
+  air.add(config.particles, 'leafSize', 0, 0.6, 0.01);
 
   const cam = gui.addFolder('Camera');
   cam.add(config.camera, 'fov', 40, 100, 1).onChange(rig.applyConfig);

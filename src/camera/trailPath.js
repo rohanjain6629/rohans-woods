@@ -82,8 +82,23 @@ export function createTrail() {
     return out;
   }
 
+  // Distance to the walked path: the trail itself plus the straight run-out
+  // the ribbon makes past its end. Scatter uses this to keep the path clear.
+  const end = curve.getPointAt(1);
+  const endTangent = curve.getTangentAt(1);
+  function clearance(x, z) {
+    const along = THREE.MathUtils.clamp(
+      (x - end.x) * endTangent.x + (z - end.z) * endTangent.z,
+      0,
+      config.trail.runout,
+    );
+    const runoutDist = Math.hypot(x - end.x - endTangent.x * along, z - end.z - endTangent.z * along);
+    return Math.min(nearest(x, z).dist, runoutDist);
+  }
+
   return {
     curve,
+    clearance,
     length: curve.getLength(),
     startZ: zs[0],
     endZ: zs[N],

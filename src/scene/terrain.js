@@ -52,10 +52,14 @@ export function createTerrain(trail, meadow, palette) {
 
   // Height grid, with a little jitter away from the trail
   const heights = new Float32Array((nx + 1) * (nz + 1));
+  // How much bare dirt shows at each grid point: 1 beside the trail, fading out
+  const verges = new Float32Array((nx + 1) * (nz + 1));
   for (let iz = 0; iz <= nz; iz++) {
     for (let ix = 0; ix <= nx; ix++) {
+      const i = iz * (nx + 1) + ix;
       const h = shapeAt(x0 + ix * dx, zMin + iz * dz);
-      heights[iz * (nx + 1) + ix] = h + (rng() - 0.5) * t.roughness * blend;
+      heights[i] = h + (rng() - 0.5) * t.roughness * blend;
+      verges[i] = near.dist === Infinity ? 0 : smoothstep(t.vergeWidth, 1.3, near.dist) * t.vergeStrength;
     }
   }
 
@@ -115,10 +119,6 @@ export function createTerrain(trail, meadow, palette) {
     // Meadow: golden-green, in broad drifts
     other.copy(meadowGrass).lerp(meadowGold, valueNoise(x * 0.04, z * 0.04, 23) * 0.7 + fine * 0.3);
     color.lerp(other, smoothstep(12, -8, meadow.signedDist(x, z)));
-
-    // Bare dirt verge beside the trail
-    trail.nearest(x, z, near);
-    if (near.dist < 2.8) color.lerp(verge, smoothstep(2.8, 1.3, near.dist) * 0.7);
     return color;
   }
 
@@ -135,9 +135,12 @@ export function createTerrain(trail, meadow, palette) {
     positions[o] = x;
     positions[o + 1] = heights[iz * (nx + 1) + ix];
     positions[o + 2] = z;
-    colors[o] = color.r;
-    colors[o + 1] = color.g;
-    colors[o + 2] = color.b;
+    // The face's own color, fading per vertex into the dirt verge beside the
+    // trail (per vertex, so the verge never shows up as square blocks)
+    const dirt = verges[iz * (nx + 1) + ix];
+    colors[o] = lerp(color.r, verge.r, dirt);
+    colors[o + 1] = lerp(color.g, verge.g, dirt);
+    colors[o + 2] = lerp(color.b, verge.b, dirt);
     uvs[ou] = x * t.uvScale;
     uvs[ou + 1] = z * t.uvScale;
     o += 3;

@@ -72,6 +72,8 @@ export const config = {
     valleyEnd: 130,
     valleyRise: 14,
     uvScale: 0.11, // grain texture tiling on the ground
+    vergeWidth: 5, // bare dirt fades out this far from the trail center
+    vergeStrength: 0.8,
   },
 
   texture: {
@@ -176,6 +178,51 @@ export const config = {
     logs: 70,
     stumps: 90,
     snags: 60,
+  },
+
+  // Soft undergrowth and meadow cover (high-tier counts)
+  foliage: {
+    grass: 13000, // clumps along the trail's edges
+    ferns: 1500,
+    shrubs: 560,
+    flowers: 700, // small wildflower clusters in the forest
+    meadowGrass: 30000, // waist-high tufts across the clearing
+    meadowGrassHeight: 1.0,
+    flowerPatches: 46,
+    flowersPerPatch: 44,
+    brightness: 0.82, // grass is unlit, so this matches it to the lit ground
+  },
+
+  wind: {
+    strength: 0.09, // how far grass tips swing
+    speed: 1,
+  },
+
+  shafts: {
+    count: 34, // light shafts along the forested part of the trail
+    elevation: 42, // degrees: steeper than the sun itself so they read as diagonals
+    widthMin: 2.5,
+    widthMax: 6,
+    lengthMin: 20,
+    lengthMax: 32,
+    spread: 13, // how far to either side of the trail they land
+    opacity: 0.3,
+  },
+
+  particles: {
+    dust: 520,
+    leaves: 90,
+    box: [40, 14, 40], // the volume around the camera that particles wrap inside
+    dustSize: 0.045,
+    dustOpacity: 0.45,
+    leafSize: 0.13,
+    rush: 5, // extra drift past the camera at a full sprint
+  },
+
+  post: {
+    enabled: true,
+    grain: 0.05,
+    vignette: 0.32,
   },
 
   stops: {

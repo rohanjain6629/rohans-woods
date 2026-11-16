@@ -39,8 +39,8 @@ const base = {
   aspenLeafGold: '#D8C458',
 
   // undergrowth
-  rock: '#A8A498',
-  rockDark: '#74726A',
+  rock: '#C6C1B2',
+  rockDark: '#8F8C80',
   moss: '#5E7A3C',
   deadWood: '#B5AD9C',
   cutWood: '#C9A877',
