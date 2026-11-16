@@ -232,8 +232,8 @@ export const config = {
   },
 
   quality: {
-    high: { pixelRatio: 2, trees: 2600, density: 1 },
-    medium: { pixelRatio: 1.5, trees: 1600, density: 0.6 },
-    low: { pixelRatio: 1, trees: 900, density: 0.35 },
+    high: { pixelRatio: 2, trees: 4200, density: 1 },
+    medium: { pixelRatio: 1.5, trees: 2500, density: 0.6 },
+    low: { pixelRatio: 1, trees: 1400, density: 0.35 },
   },
 };

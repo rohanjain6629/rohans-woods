@@ -11,6 +11,8 @@
 
 html,
 body {
+  /* No rubber-banding past the ends of the trail: it would slide the canvas off */
+  overscroll-behavior: none;
   margin: 0;
   background: var(--paper);
   color: var(--ink);
