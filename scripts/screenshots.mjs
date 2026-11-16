@@ -30,6 +30,8 @@ await page.waitForTimeout(1500);
 if (!checkOnly) {
   mkdirSync(outDir, { recursive: true });
   console.log(`tier: ${await page.evaluate(() => window.__woods.tier)}`);
+  // Stop cards lock scrolling, so the scene stills and the fps run are taken with them off
+  await page.evaluate(() => window.__woods.setCards(false));
 
   for (const t of stops) {
     await page.evaluate((p) => window.__woods.jumpTo(p), t);

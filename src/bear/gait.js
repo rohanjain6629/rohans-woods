@@ -28,14 +28,14 @@ export function createGait(paws) {
     update,
   };
 
-  // speed: 0..1 run speed (scroll velocity, already slowed near stops)
+  // speed: 0..1 run speed (how fast the camera is actually moving; 1 = full sprint)
   // hold:  0..1 how far into the card-holding pose the paws are
   // grip:  where each paw holds the card, in camera space at config.bear.holdDepth:
   //        { x: sideways from the middle, y: height }
   function update(dt, speed, time, hold = 0, grip = REST_GRIP) {
     const b = config.bear;
 
-    const wantedPace = state.forcedPace ?? Math.min(1, speed * b.paceGain);
+    const wantedPace = state.forcedPace ?? Math.min(1, speed);
     state.pace += (wantedPace - state.pace) * (1 - Math.exp(-b.paceDamping * dt));
     const wantedActivity = smoothstep(0.01, 0.12, state.pace);
     state.activity += (wantedActivity - state.activity) * (1 - Math.exp(-b.paceDamping * dt));
@@ -75,8 +75,9 @@ export function createGait(paws) {
       wrist.rotation.x = lerp(-runPitch * 0.85 + b.flick * swing * carry, b.holdWrist, held);
     }
 
-    // Two footfalls per stride: the head dips as each paw lands
-    state.bobY = -Math.abs(Math.sin(state.phase)) * b.bob * swing;
+    // Two footfalls per stride: the head dips as each paw lands. A cosine,
+    // so the dip has no sharp corner at the bottom
+    state.bobY = -(1 - Math.cos(state.phase * 2)) * 0.5 * b.bob * swing;
     state.bobX = Math.sin(state.phase) * b.sway * swing;
   }
 

@@ -1,6 +1,7 @@
-// The paper card shown at stops: an HTML overlay that slides up from the
-// bottom of the screen in step with the bear's paws, which hold it up.
-// All of its words come from stops.js.
+// The paper card shown at stops: a large dialog that slides up over the
+// scene when the bear arrives, held at its edges by the paws. It stays until
+// the visitor closes it (the X, the button, or Esc), so a stop can't be
+// scrolled past unread. All of its words about the stop come from stops.js.
 
 function label(stop, stops) {
   if (stop.type === 'welcome') return 'Trailhead';
@@ -9,35 +10,56 @@ function label(stop, stops) {
   return `Checkpoint ${checkpoints.indexOf(stop) + 1} of ${checkpoints.length}`;
 }
 
-export function createStopCard(container, stops) {
+// What the button that sends you on your way says
+function goLabel(stop) {
+  if (stop.type === 'welcome') return 'Start the run';
+  if (stop.type === 'end') return 'Look around';
+  return 'Keep running';
+}
+
+export function createStopCard(container, stops, { onClose }) {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'stop-backdrop';
+
   const card = document.createElement('article');
   card.className = 'stop-card';
-  card.setAttribute('aria-live', 'polite');
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-modal', 'true');
+  card.setAttribute('aria-labelledby', 'stop-card-title');
+  card.inert = true;
   card.innerHTML = `
+    <button class="stop-card__close" type="button" aria-label="Close">&times;</button>
     <p class="stop-card__label"></p>
-    <h2 class="stop-card__title"></h2>
+    <h2 class="stop-card__title" id="stop-card-title"></h2>
     <p class="stop-card__blurb"></p>
     <ul class="stop-card__links"></ul>
-    <p class="stop-card__hint">Scroll to run</p>
+    <button class="stop-card__go" type="button"></button>
   `;
-  container.append(card);
+  container.append(backdrop, card);
 
   const parts = {
+    close: card.querySelector('.stop-card__close'),
     label: card.querySelector('.stop-card__label'),
     title: card.querySelector('.stop-card__title'),
     blurb: card.querySelector('.stop-card__blurb'),
     links: card.querySelector('.stop-card__links'),
-    hint: card.querySelector('.stop-card__hint'),
+    go: card.querySelector('.stop-card__go'),
   };
-  let shown = -1;
+  let isOpen = false;
+  let returnFocus = null;
 
-  function fill(index) {
-    const stop = stops[index];
+  parts.close.addEventListener('click', onClose);
+  parts.go.addEventListener('click', onClose);
+  document.addEventListener('keydown', (event) => {
+    if (isOpen && event.key === 'Escape') onClose();
+  });
+
+  function fill(stop) {
     parts.label.textContent = label(stop, stops);
     parts.title.textContent = stop.title;
     parts.blurb.textContent = stop.blurb ?? '';
     parts.blurb.hidden = !stop.blurb;
-    parts.hint.hidden = stop.type !== 'welcome';
+    parts.go.textContent = goLabel(stop);
 
     parts.links.replaceChildren(
       ...(stop.links ?? []).map((link) => {
@@ -52,18 +74,39 @@ export function createStopCard(container, stops) {
       }),
     );
     parts.links.hidden = !stop.links?.length;
-    shown = index;
   }
 
-  // index: which stop (-1 = none); hold: 0 = tucked below the screen, 1 = fully up
-  function update(index, hold) {
-    if (index >= 0 && index !== shown) fill(index);
-    card.style.setProperty('--hold', hold.toFixed(3));
-    const up = hold > 0.01;
-    card.style.visibility = up ? 'visible' : 'hidden';
-    card.inert = hold < 0.6;
+  function open(index) {
+    fill(stops[index]);
+    isOpen = true;
+    card.inert = false;
+    card.scrollTop = 0;
+    container.classList.add('has-card');
+    returnFocus = document.activeElement;
+    parts.close.focus({ preventScroll: true });
   }
 
-  // The card's box on screen right now (it moves as it slides up)
-  return { update, rect: () => card.getBoundingClientRect() };
+  // Only changes the card's own state; whoever calls this also unlocks scrolling
+  function close() {
+    isOpen = false;
+    card.inert = true;
+    container.classList.remove('has-card');
+    returnFocus?.focus?.({ preventScroll: true });
+  }
+
+  // hold: 0 = below the screen, 1 = fully up. Drives the slide and the backdrop.
+  function update(hold) {
+    container.style.setProperty('--hold', hold.toFixed(3));
+    const visible = hold > 0.005 ? 'visible' : 'hidden';
+    card.style.visibility = visible;
+    backdrop.style.visibility = visible;
+  }
+
+  return {
+    open,
+    close,
+    update,
+    // The card's box on screen right now (it moves as it slides up)
+    rect: () => card.getBoundingClientRect(),
+  };
 }

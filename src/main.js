@@ -82,14 +82,56 @@ renderer.info.autoReset = false; // reset by hand so a frame's draw calls (all p
 const postfx = createPostFx(renderer, scene, rig.camera);
 const scroll = createScrollController(document.getElementById('scroll-spacer'));
 const easing = createStopEasing(stops, trail);
-const card = createStopCard(document.getElementById('ui'), stops);
+const card = createStopCard(document.getElementById('ui'), stops, { onClose: closeCard });
 const look = { point: stopProps.targets[0], weight: 0 };
 let hold = 0; // 0..1: how far up the stop card and the paws holding it are
 const grip = { x: 0.4, y: -0.3 }; // where the paws hold the card, in camera space
 let progress = 0; // where the camera is on the trail (0..1), after stop easing
 
+// --- Stop cards: arriving at a stop opens its card and locks scrolling until it's closed ---
+const armed = stops.map(() => true); // a stop re-arms once the bear has run well clear of it
+let openStop = -1;
+let cardsOn = true;
+let lastStop = -1;
+let lastSide = 0;
+let jumped = true; // the camera just teleported: that distance isn't running
+
+function openCard(index) {
+  openStop = index;
+  armed[index] = false;
+  card.open(index);
+  scroll.lock(easing.toScroll(stops[index].t)); // settle exactly on the stop
+}
+
+function closeCard() {
+  if (openStop < 0) return;
+  openStop = -1;
+  card.close();
+  scroll.unlock();
+}
+
+function updateStopCard(stop, dt) {
+  stops.forEach((s, i) => {
+    if (Math.abs(progress - s.t) * trail.length > config.stops.slowZone) armed[i] = true;
+  });
+
+  // Arrived = within reach of the stop, or ran clean through it since the last frame
+  const side = Math.sign(stop.distance);
+  const ranThrough = stop.index === lastStop && side !== 0 && lastSide !== 0 && side !== lastSide;
+  const arrived = Math.abs(stop.distance) < config.stops.openRange || ranThrough;
+  lastStop = stop.index;
+  lastSide = side;
+  if (cardsOn && openStop < 0 && armed[stop.index] && arrived) openCard(stop.index);
+
+  hold += ((openStop >= 0 ? 1 : 0) - hold) * (1 - Math.exp(-config.stops.holdDamping * dt));
+  card.update(hold);
+}
+
 // Jump straight to a point on the trail (0..1), without the camera sweeping there
 function jumpTo(u) {
+  closeCard();
+  lastStop = -1; // a jump over a stop isn't running through it
+  jumped = true;
   scroll.jumpTo(easing.toScroll(u));
   rig.snap();
 }
@@ -97,7 +139,12 @@ function jumpTo(u) {
 if (debug) setupDebug();
 if (debug || import.meta.env.DEV) {
   // Hooks for scripts/screenshots.mjs
-  window.__woods = { ready: true, tier, jumpTo, holdPace: (pace, phase) => {
+  window.__woods = { ready: true, tier, jumpTo, config, closeCard,
+    setCards: (on) => {
+      cardsOn = on;
+      if (!on) closeCard();
+    },
+    state: () => ({ progress, scroll: scroll.progress, pace: gait.pace, y: rig.camera.position.y }), holdPace: (pace, phase) => {
     gait.forcedPace = pace;
     gait.forcedPhase = phase ?? null;
   }, info: () => ({ ...renderer.info.render }) };
@@ -113,15 +160,18 @@ renderer.setAnimationLoop((now) => {
 
   scroll.update(dt);
   // Scroll progress → trail progress: stops stretch the scroll so the run slows there
+  const previous = progress;
   progress = easing.toTrail(scroll.progress);
-  const speed = Math.abs(scroll.velocity) * easing.speedAt(progress);
+  // Run speed is how fast the camera is really moving, so the paws always match the ground
+  const moved = jumped ? 0 : Math.abs(progress - previous) * trail.length;
+  const speed = Math.min(1, moved / Math.max(dt, 1e-3) / config.bear.sprintSpeed);
+  jumped = false;
 
-  // The nearest stop: raise its card (and the paws), turn the gaze to its prop
+  // The nearest stop: turn the gaze to its prop, and open its card on arrival
   const stop = easing.at(progress);
-  hold += (stop.show - hold) * (1 - Math.exp(-config.stops.holdDamping * dt));
   look.point = stopProps.targets[stop.index];
   look.weight = stop.look;
-  card.update(stop.index, hold);
+  updateStopCard(stop, dt);
   if (hold > 0.01) {
     // Follow the card's edges as it slides, so the paws stay on it
     const rect = card.rect();
@@ -227,8 +277,7 @@ async function setupDebug() {
   bear.add(config.bear, 'sway', 0, 0.1, 0.005).name('head sway');
 
   const stopsFolder = gui.addFolder('Stops');
-  stopsFolder.add(config.stops, 'cardRange', 0, 20, 0.5);
-  stopsFolder.add(config.stops, 'cardFade', 0, 20, 0.5);
+  stopsFolder.add(config.stops, 'slowSpeed', 0.05, 1, 0.01);
   stopsFolder.add(config.stops, 'lookStrength', 0, 1, 0.01);
   stopsFolder.add(config.stops, 'holdDamping', 1, 15, 0.1);
   stopsFolder.add(config.bear, 'holdPitch', 0, 85, 0.5);
@@ -239,7 +288,7 @@ async function setupDebug() {
   stopsFolder.add(config.bear, 'holdHeight', 0, 1.5, 0.01);
 
   const scrollFolder = gui.addFolder('Scroll');
-  scrollFolder.add(config.scroll, 'progressDamping', 1, 15, 0.1);
+  scrollFolder.add(config.scroll, 'followRate', 1, 15, 0.1);
   scrollFolder.add(config.scroll, 'velocityDamping', 1, 15, 0.1);
   scrollFolder.add(config.scroll, 'velocityMax', 500, 6000, 50);
   scrollFolder.close();

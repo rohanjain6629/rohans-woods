@@ -43,14 +43,14 @@ export function createStopEasing(stops, trail) {
     return (lo + (span > 0 ? (s - scrollAt[lo]) / span : 0)) / SAMPLES;
   }
 
-  const state = { index: 0, show: 0, look: 0 };
+  const state = { index: 0, distance: 0, look: 0 };
 
   // The stop in charge at trail progress u:
-  //   index: which stop is nearest
-  //   show:  0..1, how far its card (and the paws) should be up
+  //   index:    which stop is nearest
+  //   distance: how far past it the camera is, in world units (negative = not there yet)
   //   look:  0..1, how much the camera should turn toward its prop
   function at(u) {
-    const { cardRange, cardFade, lookRelease, slowZone } = config.stops;
+    const { lookRelease, slowZone } = config.stops;
     let nearest = 0;
     stops.forEach((stop, i) => {
       if (Math.abs(u - stop.t) < Math.abs(u - stops[nearest].t)) nearest = i;
@@ -58,7 +58,7 @@ export function createStopEasing(stops, trail) {
 
     const d = (u - stops[nearest].t) * trail.length; // distance past the stop
     state.index = nearest;
-    state.show = 1 - smoothstep(cardRange, cardRange + cardFade, Math.abs(d));
+    state.distance = d;
     // Turn toward the prop on the way in; let go before running past it
     state.look = smoothstep(-slowZone, 0, d) * (1 - smoothstep(0, lookRelease, d));
     return state;

@@ -39,62 +39,108 @@ body {
   pointer-events: none;
 }
 
-/* The paper card the bear holds up at stops. --hold runs 0 (below the screen) to 1 (up). */
-.stop-card {
+/* The stop card: a large paper dialog the bear holds up. --hold (set on #ui)
+   runs 0 (below the screen) to 1 (up). */
+#ui {
   --hold: 0;
+}
+
+.stop-backdrop {
   position: absolute;
-  left: 50%;
-  bottom: 5vh;
-  width: min(30rem, 84vw);
-  padding: 1.5rem 1.75rem 1.6rem;
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.35), transparent 60%),
-    var(--paper);
-  border-radius: 3px;
-  outline: 1.5px dashed rgba(58, 42, 28, 0.3);
-  outline-offset: -0.6rem;
-  box-shadow:
-    0 2px 0 rgba(58, 42, 28, 0.25),
-    0 16px 34px rgba(20, 14, 8, 0.4);
-  text-align: center;
-  transform: translate(-50%, calc((1 - var(--hold)) * (100% + 7vh))) rotate(-1.2deg);
+  inset: 0;
+  background: rgba(24, 17, 10, calc(var(--hold) * 0.4));
+}
+
+#ui.has-card .stop-backdrop {
   pointer-events: auto;
 }
 
-.stop-card > * {
-  margin: 0;
+.stop-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(46rem, 92vw);
+  min-height: min(30rem, 74vh);
+  max-height: 88vh;
+  padding: clamp(2.5rem, 7vw, 4.5rem) clamp(1.5rem, 7vw, 4.5rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.35), transparent 60%),
+    var(--paper);
+  border-radius: 4px;
+  outline: 2px dashed rgba(58, 42, 28, 0.28);
+  outline-offset: -0.9rem;
+  box-shadow:
+    0 3px 0 rgba(58, 42, 28, 0.25),
+    0 24px 60px rgba(20, 14, 8, 0.5);
+  text-align: center;
+  transform: translate(-50%, calc(-50% + (1 - var(--hold)) * 100vh)) rotate(-0.8deg);
+  pointer-events: auto;
+}
+
+.stop-card__close {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  width: 2.9rem;
+  height: 2.9rem;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.7rem;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.stop-card__close:hover {
+  background: var(--ink);
+  color: var(--paper);
 }
 
 .stop-card__label {
-  font-size: 0.72rem;
+  margin: 0;
+  font-size: 0.8rem;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   opacity: 0.65;
 }
 
 .stop-card__title {
-  margin-top: 0.45rem;
+  margin: 0.7rem 0 0;
   font-family: var(--font-sign);
-  font-size: clamp(1.35rem, 4.6vw, 1.85rem);
+  font-size: clamp(1.9rem, 6vw, 3.4rem);
   font-weight: 400;
-  line-height: 1.15;
+  line-height: 1.1;
+  text-wrap: balance;
 }
 
 .stop-card__blurb {
-  margin-top: 0.6rem;
-  font-size: 1rem;
-  line-height: 1.5;
+  align-self: center;
+  max-width: 34rem;
+  margin: 1.2rem 0 0;
+  font-size: clamp(1rem, 2.4vw, 1.2rem);
+  line-height: 1.6;
 }
 
 .stop-card__links {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 0.4rem 1.1rem;
-  margin-top: 0.8rem;
+  gap: 0.5rem 1.4rem;
+  margin: 1.2rem 0 0;
   padding: 0;
   list-style: none;
+  font-size: 1.05rem;
   font-weight: 600;
 }
 
@@ -103,10 +149,28 @@ body {
   text-underline-offset: 0.2em;
 }
 
-.stop-card__hint {
-  margin-top: 0.9rem;
+.stop-card__go {
+  align-self: center;
+  margin-top: 2rem;
+  padding: 0.85rem 1.7rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
   font-family: var(--font-sign);
-  font-size: 0.85rem;
-  letter-spacing: 0.05em;
-  opacity: 0.6;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.stop-card__go:hover {
+  transform: translateY(-2px);
+}
+
+.stop-card__close:focus-visible,
+.stop-card__go:focus-visible,
+.stop-card__links a:focus-visible {
+  outline: 3px solid #b5651d;
+  outline-offset: 3px;
 }

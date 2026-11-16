@@ -7,8 +7,8 @@ export const config = {
 
   scroll: {
     spacerVh: 1100, // height of the scroll spacer: taller = a slower run
-    progressDamping: 5, // higher = camera catches up to the scrollbar faster
-    velocityDamping: 4, // higher = run speed reacts faster
+    followRate: 6, // how tightly the run follows the scrollbar: higher = snappier, lower = glides over wheel steps
+    velocityDamping: 2.5, // higher = run speed reacts faster
     velocityMax: 2500, // px/s of scrolling that counts as a full sprint (velocity = 1)
   },
 
@@ -18,11 +18,11 @@ export const config = {
     far: 500,
     eyeHeight: 1.2, // a bear on all fours
     lookAhead: 9, // how far down the trail the camera looks
-    lookDamping: 5, // higher = the view turns into bends faster
+    lookDamping: 3.5, // higher = the view turns into bends faster
     rollMax: 4, // degrees: cap on the lean into curves
     rollGain: 8.5, // degrees of lean per unit of turn
     rollAhead: 6, // distance over which the turn is measured
-    rollDamping: 3,
+    rollDamping: 2,
     fovKick: 8, // degrees added at a full sprint
     fovDamping: 2.5,
   },
@@ -39,15 +39,15 @@ export const config = {
     flick: 0.55, // radians of wrist flick through the stride
     strideMin: 1.1, // strides per second at a walk...
     strideMax: 2.7, // ...and at a full sprint
-    paceGain: 1.6, // scroll velocity to pace
-    paceDamping: 4,
+    sprintSpeed: 38, // camera speed (units per second) that counts as a full sprint
+    paceDamping: 2.5, // lower = the stride winds up and down more gradually
     breathe: 0.012,
     holdPitch: 58, // degrees: forearm angle while holding up the stop card
     holdRoll: 0.45, // radians the paws turn in toward the card's edges
     holdWrist: 0.2, // radians the paws tip up at the wrist while holding
     holdDepth: 1.3, // how far in front of the camera the holding paws sit (further = smaller)
     holdOutset: 44, // px from the card's edge out to the middle of each paw
-    holdHeight: 0.72, // where on the card the wrists sit: 0 = its top edge, 1 = its bottom
+    holdHeight: 0.8, // where on the card the wrists sit: 0 = its top edge, 1 = its bottom
     bob: 0.05, // head dip per footfall
     sway: 0.025, // side-to-side head sway
   },
@@ -255,8 +255,7 @@ export const config = {
     lookoutDistance: 24, // tower stands this far past the end of the trail
     slowZone: 18, // the run eases down over this distance either side of a stop
     slowSpeed: 0.3, // fraction of full speed right at a stop
-    cardRange: 5, // the stop card is fully up within this distance of a stop
-    cardFade: 5, // ...and slides away over this much more
+    openRange: 1.5, // the stop card opens within this distance of a stop
     lookStrength: 0.65, // how far the camera turns toward the stop's prop
     lookRelease: 6, // it lets go over this distance past the stop
     holdDamping: 5, // how briskly the card and paws rise and drop

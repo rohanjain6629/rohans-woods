@@ -102,7 +102,7 @@ rohans-woods/
 ## Architecture
 
 - **One render loop** in `main.js`. Each frame: read `progress` and `velocity` from `scrollController`, update `cameraRig`, `gait`, particles and UI, then render.
-- **Scroll model:** a fixed full-screen `<canvas>` sits behind a tall invisible spacer div (`config.scroll.spacerVh`, currently `1100vh` for a trail about 600 units long; a taller spacer means a slower run). ScrollTrigger scrubs `progress` from 0 to 1 over the spacer. Velocity comes from `self.getVelocity()`, normalized and smoothed (lerp), and drives run speed.
+- **Scroll model:** a fixed full-screen `<canvas>` sits behind a tall invisible spacer div (`config.scroll.spacerVh`, currently `1100vh` for a trail about 600 units long; a taller spacer means a slower run). ScrollTrigger scrubs `progress` from 0 to 1 over the spacer. The run follows the scrollbar through a critically damped spring (`config.scroll.followRate`), which keeps the camera's speed continuous across scroll-wheel steps. Run speed, and so the paws' stride, comes from how fast the camera is actually moving along the trail (`config.bear.sprintSpeed`), not from the raw scroll velocity.
 - **Trail:** `trailPath.js` builds a winding `CatmullRomCurve3` from hand-placed control points in `config.js` (`[distance, lateral offset, height]`). It has **at least 6 bends alternating left and right, including 2 tight S-curves**, plus gentle rises and dips (max about 3 units). It never doubles back in z. `trail.nearest(x, z)` gives the true distance to the trail, which terrain flattening and every scatter use to keep the corridor clear on bends. The camera samples `getPointAt(progress)` and looks at `getPointAt(progress + lookAhead)`. Stops are defined by their `t` (0..1) on this curve.
 - **Paws** are children of the camera, so they stay fixed in the view.
 - **Content is data:** scene code reads `src/content/stops.js` and never hardcodes achievement text.
@@ -173,7 +173,7 @@ The bear is two front paws in first person. Each paw is built from primitives: a
 - The left and right paws are half a cycle apart (phase offset π).
 - Speed (from scroll velocity) controls both the cycle **frequency** and the swing **amplitude**.
 - At zero speed the paws rest just below the frame with a subtle breathing sway.
-- **Stop pose:** the paws rise into view and "hold up" the stop card. This is an HTML overlay that slides up in sync with the paws; each frame the paws are placed on the card's on-screen edges, so they follow it at any window size. Trees and other tall scatter are kept off the stop props and out of the sightline from each stop to its prop.
+- **Stop pose:** the paws rise into view and "hold up" the stop card. The card is a large paper dialog that opens when the bear arrives at a stop and **locks scrolling until the visitor closes it** (the X, the card's button, or Esc), so a stop can't be scrolled past unread; a stop re-arms once the bear has run well clear of it. It slides up in sync with the paws; each frame the paws are placed on the card's on-screen edges, so they follow it at any window size. Trees and other tall scatter are kept off the stop props and out of the sightline from each stop to its prop.
 
 ### Rohan's bear animation notes
 > _TODO: Rohan will add detailed notes here. Until then, use the starting implementation above._
