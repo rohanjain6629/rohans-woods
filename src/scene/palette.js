@@ -52,6 +52,12 @@ const base = {
   grassTip: '#A9BE62',
   flowers: ['#F4F1E4', '#E9C84A', '#B58BC9', '#E88B5A'],
 
+  // the bear
+  fur: '#4A3526',
+  furLight: '#75583F',
+  pad: '#1C1512',
+  claw: '#D9CFBB',
+
   // props + UI
   wood: '#8A5A3B',
   post: '#6B4A30',

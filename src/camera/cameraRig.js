@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { clamp } from '../utils/random.js';
+import { clamp, smoothstep } from '../utils/random.js';
 
 // Follows the trail: sits at eye height on the curve, looks a little way
-// ahead with a smoothed gaze, and leans into bends. Head bob, FOV kick and
-// stop easing arrive in later phases.
+// ahead with a smoothed gaze, leans into bends, bobs with the bear's
+// footfalls and widens its FOV at a sprint. Stop easing arrives in Phase 5.
 export function createCameraRig(trail) {
   const { fov, near, far } = config.camera;
   const camera = new THREE.PerspectiveCamera(fov, window.innerWidth / window.innerHeight, near, far);
@@ -16,10 +16,12 @@ export function createCameraRig(trail) {
   const wanted = new THREE.Vector3();
   const gaze = new THREE.Vector3(); // smoothed look direction
   let roll = 0;
+  let kick = 0; // current FOV kick, degrees
   let snapNext = true;
 
-  // velocity is -1..1 (1 = full sprint); the lean grows with speed
-  function update(progress, velocity, dt) {
+  // velocity is -1..1 (1 = full sprint); the lean grows with speed.
+  // gait is the bear's run cycle: { pace, bobY, bobX }.
+  function update(progress, velocity, dt, gait) {
     const c = config.camera;
     const ahead = progress + c.lookAhead / trail.length;
 
@@ -37,7 +39,7 @@ export function createCameraRig(trail) {
     if (snapNext) gaze.copy(wanted);
     else gaze.lerp(wanted, 1 - Math.exp(-c.lookDamping * dt)).normalize();
 
-    position.y += c.eyeHeight;
+    position.y += c.eyeHeight + gait.bobY;
     camera.position.copy(position);
     camera.lookAt(target.copy(position).add(gaze));
 
@@ -49,6 +51,15 @@ export function createCameraRig(trail) {
     const wantedRoll = THREE.MathUtils.degToRad(clamp(turn * c.rollGain * pace, -c.rollMax, c.rollMax));
     roll = snapNext ? wantedRoll : roll + (wantedRoll - roll) * (1 - Math.exp(-c.rollDamping * dt));
     camera.rotateZ(roll);
+    camera.translateX(gait.bobX);
+
+    // FOV kick: the view widens into a sprint and eases back
+    const wantedKick = c.fovKick * smoothstep(0.25, 1, gait.pace);
+    kick = snapNext ? wantedKick : kick + (wantedKick - kick) * (1 - Math.exp(-c.fovDamping * dt));
+    if (Math.abs(camera.fov - (c.fov + kick)) > 0.01) {
+      camera.fov = c.fov + kick;
+      camera.updateProjectionMatrix();
+    }
 
     snapNext = false;
   }
@@ -58,11 +69,5 @@ export function createCameraRig(trail) {
     snapNext = true;
   }
 
-  // Call after changing camera values in config (debug panel)
-  function applyConfig() {
-    camera.fov = config.camera.fov;
-    camera.updateProjectionMatrix();
-  }
-
-  return { camera, update, snap, applyConfig };
+  return { camera, update, snap };
 }

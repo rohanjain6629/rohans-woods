@@ -23,6 +23,27 @@ export const config = {
     rollGain: 8.5, // degrees of lean per unit of turn
     rollAhead: 6, // distance over which the turn is measured
     rollDamping: 3,
+    fovKick: 8, // degrees added at a full sprint
+    fovDamping: 2.5,
+  },
+
+  bear: {
+    shoulder: [0.37, -0.78, -0.12], // camera space; x is mirrored for the left paw
+    armLength: 0.62,
+    toeIn: 6, // degrees the paws angle in toward the middle
+    restPitch: 2, // degrees: forearm angle at rest (paws just below the frame)
+    runPitch: 32, // ...and the middle of its swing while running
+    swing: 22, // degrees swung either side of that at a full sprint
+    reach: 0.12, // how far the shoulder thrusts forward with each stride
+    lift: 0.05,
+    flick: 0.55, // radians of wrist flick through the stride
+    strideMin: 1.1, // strides per second at a walk...
+    strideMax: 2.7, // ...and at a full sprint
+    paceGain: 1.6, // scroll velocity to pace
+    paceDamping: 4,
+    breathe: 0.012,
+    bob: 0.05, // head dip per footfall
+    sway: 0.025, // side-to-side head sway
   },
 
   trail: {

@@ -208,7 +208,7 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 - [x] **Phase 1: Gray-box run.** Terrain, trail ribbon, trail curve, scroll controller and camera moving along the trail. Fog and sky gradient. Placeholder boxes for trees and stops.
 - [x] **Phase 2: The forest.** Windier trail (6+ bends, 2 tight S-curves, rises and dips) with smoothed look-ahead and capped roll. Pine and aspen builders with bark streaks and eye marks, instanced scatter with blob shadows, the four zones including the meadow clearing, lookout hill and distant ridgeline, zone-colored ground, grain texture, rocks / boulders / logs / stumps / snags, palette and lighting. This is the main art phase: iterate until it reads like the references.
 - [x] **Phase 3: Atmosphere.** Light shafts, drifting leaves and dust, grass clumps / ferns / shrubs / wildflowers, swaying meadow grass and flower patches, film-grain + vignette pass, final color and fog tuning.
-- [ ] **Phase 4: Bear paws.** Paw meshes, forward-kinematics gait, head bob, FOV kick (roll already landed in Phase 2).
+- [x] **Phase 4: Bear paws.** Paw meshes, forward-kinematics gait, head bob, FOV kick (roll already landed in Phase 2).
 - [ ] **Phase 5: Stops.** Welcome sign, checkpoint props, camera easing at stops, the paper stop card, the paws holding up the card.
 - [ ] **Phase 6: Ending and navigation.** Lookout tower on the meadow hill (exterior, then interior with links) and the paper trail map nav.
 - [ ] **Phase 7: Polish and ship.** Quality tiers, mobile pass, reduced motion, loading screen, Lighthouse check, production deploy.

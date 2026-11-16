@@ -23,6 +23,8 @@ import { createStopPlaceholders } from './scene/props/checkpoint.js';
 import { createTrail } from './camera/trailPath.js';
 import { createCameraRig } from './camera/cameraRig.js';
 import { createScrollController } from './scroll/scrollController.js';
+import { createPaws } from './bear/paws.js';
+import { createGait } from './bear/gait.js';
 
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -65,6 +67,12 @@ scene.add(
 
 // --- Camera, renderer, scroll ---
 const rig = createCameraRig(trail);
+
+// The bear: paws ride on the camera, so the camera has to be in the scene
+const paws = createPaws(palette);
+const gait = createGait(paws.paws);
+rig.camera.add(paws.group);
+scene.add(rig.camera);
 const renderer = createRenderer(document.getElementById('scene'), rig.camera, tier);
 renderer.info.autoReset = false; // reset by hand so a frame's draw calls (all passes) can be read after it
 const postfx = createPostFx(renderer, scene, rig.camera);
@@ -80,7 +88,10 @@ function jumpTo(progress) {
 if (debug) setupDebug();
 if (debug || import.meta.env.DEV) {
   // Hooks for scripts/screenshots.mjs
-  window.__woods = { ready: true, tier, jumpTo, info: () => ({ ...renderer.info.render }) };
+  window.__woods = { ready: true, tier, jumpTo, holdPace: (pace, phase) => {
+    gait.forcedPace = pace;
+    gait.forcedPhase = phase ?? null;
+  }, info: () => ({ ...renderer.info.render }) };
 }
 
 // --- The one render loop ---
@@ -92,7 +103,8 @@ renderer.setAnimationLoop((now) => {
   time += dt;
 
   scroll.update(dt);
-  rig.update(scroll.progress, scroll.velocity, dt);
+  gait.update(dt, scroll.velocity, time);
+  rig.update(scroll.progress, scroll.velocity, dt, gait);
   sky.update(rig.camera);
   ridge.update(rig.camera);
   hint.classList.toggle('is-hidden', scroll.progress > 0.005);
@@ -166,12 +178,26 @@ async function setupDebug() {
   air.add(config.particles, 'leafSize', 0, 0.6, 0.01);
 
   const cam = gui.addFolder('Camera');
-  cam.add(config.camera, 'fov', 40, 100, 1).onChange(rig.applyConfig);
+  cam.add(config.camera, 'fov', 40, 100, 1);
+  cam.add(config.camera, 'fovKick', 0, 20, 0.5);
   cam.add(config.camera, 'eyeHeight', 0.5, 3, 0.05);
   cam.add(config.camera, 'lookAhead', 2, 30, 0.5);
   cam.add(config.camera, 'lookDamping', 1, 15, 0.1);
   cam.add(config.camera, 'rollMax', 0, 8, 0.1).name('rollMax (deg)');
   cam.add(config.camera, 'rollGain', 0, 20, 0.1);
+
+  const bear = gui.addFolder('Bear');
+  const hold = { pace: 0, holdPace: false };
+  const applyHold = () => (gait.forcedPace = hold.holdPace ? hold.pace : null);
+  bear.add(hold, 'holdPace').name('hold a pace').onChange(applyHold);
+  bear.add(hold, 'pace', 0, 1, 0.01).onChange(applyHold);
+  bear.add(config.bear, 'runPitch', 0, 60, 0.5);
+  bear.add(config.bear, 'swing', 0, 45, 0.5);
+  bear.add(config.bear, 'reach', 0, 0.4, 0.005);
+  bear.add(config.bear, 'flick', 0, 1.5, 0.01);
+  bear.add(config.bear, 'strideMax', 1, 5, 0.05);
+  bear.add(config.bear, 'bob', 0, 0.2, 0.005).name('head bob');
+  bear.add(config.bear, 'sway', 0, 0.1, 0.005).name('head sway');
 
   const scrollFolder = gui.addFolder('Scroll');
   scrollFolder.add(config.scroll, 'progressDamping', 1, 15, 0.1);
