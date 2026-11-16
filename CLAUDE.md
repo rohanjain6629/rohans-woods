@@ -101,7 +101,7 @@ rohans-woods/
 ## Architecture
 
 - **One render loop** in `main.js`. Each frame: read `progress` and `velocity` from `scrollController`, update `cameraRig`, `gait`, particles and UI, then render.
-- **Scroll model:** a fixed full-screen `<canvas>` sits behind a tall invisible spacer div (start around `800vh`). ScrollTrigger scrubs `progress` from 0 to 1 over the spacer. Velocity comes from `self.getVelocity()`, normalized and smoothed (lerp), and drives run speed.
+- **Scroll model:** a fixed full-screen `<canvas>` sits behind a tall invisible spacer div (`config.scroll.spacerVh`, currently `1100vh` for a trail about 600 units long; a taller spacer means a slower run). ScrollTrigger scrubs `progress` from 0 to 1 over the spacer. Velocity comes from `self.getVelocity()`, normalized and smoothed (lerp), and drives run speed.
 - **Trail:** `trailPath.js` builds a winding `CatmullRomCurve3` from hand-placed control points in `config.js` (`[distance, lateral offset, height]`). It has **at least 6 bends alternating left and right, including 2 tight S-curves**, plus gentle rises and dips (max about 3 units). It never doubles back in z. `trail.nearest(x, z)` gives the true distance to the trail, which terrain flattening and every scatter use to keep the corridor clear on bends. The camera samples `getPointAt(progress)` and looks at `getPointAt(progress + lookAhead)`. Stops are defined by their `t` (0..1) on this curve.
 - **Paws** are children of the camera, so they stay fixed in the view.
 - **Content is data:** scene code reads `src/content/stops.js` and never hardcodes achievement text.

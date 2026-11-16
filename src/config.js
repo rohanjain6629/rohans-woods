@@ -6,7 +6,7 @@ export const config = {
   palette: 'goldenMorning',
 
   scroll: {
-    spacerVh: 900, // height of the scroll spacer
+    spacerVh: 1100, // height of the scroll spacer: taller = a slower run
     progressDamping: 5, // higher = camera catches up to the scrollbar faster
     velocityDamping: 4, // higher = run speed reacts faster
     velocityMax: 2500, // px/s of scrolling that counts as a full sprint (velocity = 1)
@@ -51,25 +51,22 @@ export const config = {
     // Bends alternate left / right; A and B are the two tight S-curves.
     points: [
       [0, 0, 0],
-      [35, 0, 0.2],
-      [80, 12, 1.0],
-      [135, -11, 2.2],
-      [185, 9, 1.0],
-      [217, -12, -0.4], // S-curve A
-      [249, 11, -1.0],
-      [281, -9, -0.2],
-      [330, 6, 1.4],
-      [385, -13, 2.6],
-      [440, 10, 1.6],
-      [472, -11, 0.4], // S-curve B
-      [504, 12, -0.6],
-      [536, -8, 0.0],
-      [585, 4, 1.4],
-      [625, -4, 3.0], // the crest: the meadow opens beyond it
-      [665, 2, 1.2],
-      [710, 8, 0.4],
-      [755, 2, 1.0],
-      [790, 0, 2.2], // foot of the lookout hill
+      [30, 0, 0.2],
+      [65, 11, 1.0],
+      [110, -10, 2.0],
+      [152, 8, 0.8],
+      [184, -11, -0.4], // S-curve A
+      [216, 10, -1.0],
+      [248, -8, -0.2],
+      [295, 9, 1.6],
+      [327, -11, 0.4], // S-curve B
+      [359, 11, -0.6],
+      [391, -7, 0.2],
+      [428, 4, 1.6],
+      [460, -3, 3.0], // the crest: the meadow opens beyond it
+      [495, 2, 1.2],
+      [530, 4, 0.5],
+      [560, 0, 2.0], // foot of the lookout hill
     ],
     width: 2.6,
     ribbonSegments: 1200,
@@ -141,16 +138,16 @@ export const config = {
   },
 
   meadow: {
-    centerU: 0.935, // where on the trail the clearing is centered
-    radius: 95,
+    centerU: 0.965, // where on the trail the clearing is centered
+    radius: 82,
     wobble: [0.1, 0.06, 0.04], // how irregular the clearing's edge is
     hillHeight: 4.5, // the lookout's low hill
     hillRadius: 38,
     treelineWidth: 60, // depth of the tree ring around the clearing
     // Lone trees, offset from the clearing's center
     loneTrees: [
-      { dx: 36, dz: 16, kind: 'pine', scale: 1.5 },
-      { dx: -46, dz: -24, kind: 'aspen', scale: 1.35 },
+      { dx: 34, dz: 22, kind: 'pine', scale: 1.5 },
+      { dx: -42, dz: -6, kind: 'aspen', scale: 1.35 },
     ],
   },
 
@@ -194,22 +191,22 @@ export const config = {
 
   // Counts are for the high tier; other tiers scale them by quality.density
   undergrowth: {
-    rocks: 340,
-    boulders: 34, // in the meadow
-    logs: 70,
-    stumps: 90,
-    snags: 60,
+    rocks: 240,
+    boulders: 26, // in the meadow
+    logs: 50,
+    stumps: 64,
+    snags: 42,
   },
 
   // Soft undergrowth and meadow cover (high-tier counts)
   foliage: {
-    grass: 13000, // clumps along the trail's edges
-    ferns: 1500,
-    shrubs: 560,
-    flowers: 700, // small wildflower clusters in the forest
-    meadowGrass: 30000, // waist-high tufts across the clearing
+    grass: 9200, // clumps along the trail's edges
+    ferns: 1060,
+    shrubs: 400,
+    flowers: 500, // small wildflower clusters in the forest
+    meadowGrass: 23000, // waist-high tufts across the clearing
     meadowGrassHeight: 1.0,
-    flowerPatches: 46,
+    flowerPatches: 34,
     flowersPerPatch: 44,
     brightness: 0.82, // grass is unlit, so this matches it to the lit ground
   },
@@ -220,7 +217,7 @@ export const config = {
   },
 
   shafts: {
-    count: 34, // light shafts along the forested part of the trail
+    count: 24, // light shafts along the forested part of the trail
     elevation: 42, // degrees: steeper than the sun itself so they read as diagonals
     widthMin: 2.5,
     widthMax: 6,
@@ -253,8 +250,8 @@ export const config = {
   },
 
   quality: {
-    high: { pixelRatio: 2, trees: 4200, density: 1 },
-    medium: { pixelRatio: 1.5, trees: 2500, density: 0.6 },
-    low: { pixelRatio: 1, trees: 1400, density: 0.35 },
+    high: { pixelRatio: 2, trees: 3000, density: 1 },
+    medium: { pixelRatio: 1.5, trees: 1800, density: 0.6 },
+    low: { pixelRatio: 1, trees: 1000, density: 0.35 },
   },
 };
