@@ -1,57 +1,146 @@
 import * as THREE from 'three';
 import { config } from '../../config.js';
+import { hash2, lerp } from '../../utils/random.js';
+import { displace, hashPoint, paint, prepare } from '../../utils/geometry.js';
+import { getFlatMaterial } from '../textures.js';
+import { buildBoard, buildPost, createBoardTexture, createWelcomeSign, drawSignText } from './welcomeSign.js';
+import { createLookoutPlaceholder } from './lookout.js';
 
-// Placeholders for every stop in stops.js: a post-and-board box at the
-// welcome sign and each checkpoint, and a gray-box stilts-and-cab lookout on
-// the meadow hill. The real props replace these in Phases 5 and 6.
-export function createStopPlaceholders(stops, world) {
-  const { trail, terrain, meadow, palette } = world;
-  const { sideOffset, ahead } = config.stops;
+// A small stack of stones at the foot of a marker
+function buildCairn(palette, seed) {
+  const rock = new THREE.Color(palette.rock);
+  const dark = new THREE.Color(palette.rockDark);
+  const group = new THREE.Group();
+  const stones = [
+    [0.3, 0.14, 0, 0.1, 0],
+    [0.22, 0.11, 0.03, 0.3, 0.02],
+    [0.14, 0.09, -0.02, 0.46, 0],
+  ];
+  stones.forEach(([size, height, x, y, z], i) => {
+    const g = prepare(new THREE.IcosahedronGeometry(1, 0));
+    displace(g, (v) => v.multiplyScalar(lerp(0.8, 1.15, hashPoint(v, seed + i))));
+    paint(g, (v, c, f) => c.copy(dark).lerp(rock, hash2(Math.floor(f / 3), i, seed)));
+    g.scale(size, height, size * 0.9).translate(x, y, z);
+    g.computeVertexNormals();
+    group.add(new THREE.Mesh(g, getFlatMaterial()));
+  });
+  return group;
+}
+
+// The trail-marker used at each checkpoint: one post, a numbered board, and
+// a cairn at its foot. `number` is the checkpoint's place along the trail.
+export function createCheckpoint(stop, number, palette) {
+  const s = config.stops.marker;
   const group = new THREE.Group();
 
-  const wood = new THREE.MeshLambertMaterial({ color: palette.wood, flatShading: true });
-  const post = new THREE.MeshLambertMaterial({ color: palette.post, flatShading: true });
-  const box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+  const texture = createBoardTexture(512, Math.round((512 * s.height) / s.width), palette, stop.id, (ctx, w, h) => {
+    drawSignText(ctx, String(number), palette, { x: w * 0.2, y: h * 0.14, width: w * 0.6, height: h * 0.72 }, 1);
+  });
+  const board = buildBoard(texture, palette, s.width, s.height, 0.08);
+  board.position.set(0, s.postHeight - s.height / 2 - 0.12, 0.13);
+  board.rotation.z = 0.03;
 
+  const cairn = buildCairn(palette, 60 + number);
+  cairn.position.set(0.55, 0, 0.2);
+
+  group.add(buildPost(palette, s.postHeight, 0.09, 50 + number), board, cairn);
+  return group;
+}
+
+// A soft dark decal that grounds a prop (there are no real-time shadows)
+function groundShadow(radius, palette) {
+  const mesh = new THREE.Mesh(
+    new THREE.CircleGeometry(radius, 14).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      color: palette.shadow,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    }),
+  );
+  mesh.position.y = 0.12;
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+// Where each stop's prop stands: { x, z, facing }. Worked out before the
+// forest is planted so trees can be kept off the props and out of the line of
+// sight from the stop to its prop (see keepClear).
+export function layoutStops(stops, trail, meadow) {
+  const { sideOffset, ahead } = config.stops;
   const point = new THREE.Vector3();
   const tangent = new THREE.Vector3();
   const side = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
 
-  const addBox = (parent, material, w, h, d, y) => {
-    const mesh = new THREE.Mesh(box, material);
-    mesh.scale.set(w, h, d);
-    mesh.position.y = y;
-    parent.add(mesh);
-  };
-
-  stops.forEach((stop, i) => {
-    const prop = new THREE.Group();
-    prop.name = stop.id;
-
+  const spots = stops.map((stop, i) => {
     if (stop.type === 'end') {
-      point.copy(meadow.lookout);
-      tangent.copy(meadow.lookoutFacing);
-      addBox(prop, post, 3.2, 9, 3.2, 0);
-      addBox(prop, wood, 6.5, 3.2, 6.5, 9);
-    } else {
-      // Stand the board a little past the stop, off to alternating sides
-      const u = Math.min(stop.t + ahead / trail.length, 1);
-      trail.curve.getPointAt(u, point);
-      trail.curve.getTangentAt(u, tangent);
-      side.crossVectors(tangent, up).normalize();
-      point.addScaledVector(side, sideOffset * (i % 2 === 0 ? 1 : -1));
-
-      const big = stop.type === 'welcome';
-      addBox(prop, post, 0.18, big ? 2.6 : 1.9, 0.18, 0);
-      addBox(prop, wood, big ? 2.6 : 1.5, big ? 1.4 : 1, 0.12, big ? 1.5 : 1.1);
+      const t = meadow.lookoutFacing;
+      return { x: meadow.lookout.x, z: meadow.lookout.z, facing: Math.atan2(-t.x, -t.z) };
     }
+    // A little past the stop, off to alternating sides
+    const u = Math.min(stop.t + ahead / trail.length, 1);
+    trail.curve.getPointAt(u, point);
+    trail.curve.getTangentAt(u, tangent);
+    side.crossVectors(tangent, up).normalize();
+    point.addScaledVector(side, sideOffset * (i % 2 === 0 ? 1 : -1));
 
-    prop.position.set(point.x, terrain.heightAt(point.x, point.z) - 0.1, point.z);
-    // Face back down the trail toward the approaching camera
-    prop.rotation.y = Math.atan2(-tangent.x, -tangent.z);
-    group.add(prop);
+    // Face back down the trail, turned a little toward where the bear stands
+    const viewer = trail.curve.getPointAt(stop.t);
+    side.set(-tangent.x, 0, -tangent.z).normalize();
+    side.lerp(tangent.set(viewer.x - point.x, 0, viewer.z - point.z).normalize(), 0.45);
+    return { x: point.x, z: point.z, facing: Math.atan2(side.x, side.z), viewer };
   });
 
-  return group;
+  // Circles nothing tall may be planted in: each prop, and stepping stones
+  // along the view from its stop
+  const keepClear = [];
+  for (const spot of spots) {
+    if (!spot.viewer) continue;
+    keepClear.push({ x: spot.x, z: spot.z, r: 3 });
+    for (const f of [0.25, 0.5, 0.75]) {
+      keepClear.push({ x: spot.viewer.x + (spot.x - spot.viewer.x) * f, z: spot.viewer.z + (spot.z - spot.viewer.z) * f, r: 1.8 });
+    }
+  }
+  return { spots, keepClear };
+}
+
+// Builds the prop for every stop in stops.js and stands it at its spot.
+// Returns the group plus, per stop, the point the camera should glance at.
+export function createStops(stops, world, layout) {
+  const { terrain, palette } = world;
+  const group = new THREE.Group();
+  const targets = [];
+  let number = 0;
+
+  stops.forEach((stop, i) => {
+    const spot = layout.spots[i];
+    let prop;
+    let lookHeight;
+
+    if (stop.type === 'end') {
+      prop = createLookoutPlaceholder(palette);
+      lookHeight = 7;
+    } else if (stop.type === 'welcome') {
+      prop = createWelcomeSign(stop, palette);
+      prop.add(groundShadow(1.7, palette));
+      lookHeight = config.stops.welcome.postHeight * 0.6;
+    } else {
+      number++;
+      prop = createCheckpoint(stop, number, palette);
+      prop.add(groundShadow(0.9, palette));
+      lookHeight = config.stops.marker.postHeight * 0.7;
+    }
+
+    prop.name = stop.id;
+    prop.position.set(spot.x, terrain.heightAt(spot.x, spot.z) - 0.1, spot.z);
+    prop.rotation.y = spot.facing;
+    group.add(prop);
+    targets.push(new THREE.Vector3(spot.x, prop.position.y + lookHeight, spot.z));
+  });
+
+  return { group, targets };
 }

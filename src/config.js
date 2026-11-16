@@ -42,6 +42,12 @@ export const config = {
     paceGain: 1.6, // scroll velocity to pace
     paceDamping: 4,
     breathe: 0.012,
+    holdPitch: 58, // degrees: forearm angle while holding up the stop card
+    holdRoll: 0.45, // radians the paws turn in toward the card's edges
+    holdWrist: 0.2, // radians the paws tip up at the wrist while holding
+    holdDepth: 1.3, // how far in front of the camera the holding paws sit (further = smaller)
+    holdOutset: 44, // px from the card's edge out to the middle of each paw
+    holdHeight: 0.72, // where on the card the wrists sit: 0 = its top edge, 1 = its bottom
     bob: 0.05, // head dip per footfall
     sway: 0.025, // side-to-side head sway
   },
@@ -247,6 +253,15 @@ export const config = {
     sideOffset: 3.4, // how far off the trail center a stop prop stands
     ahead: 10, // props stand this far past their stop so the camera faces them
     lookoutDistance: 24, // tower stands this far past the end of the trail
+    slowZone: 18, // the run eases down over this distance either side of a stop
+    slowSpeed: 0.3, // fraction of full speed right at a stop
+    cardRange: 5, // the stop card is fully up within this distance of a stop
+    cardFade: 5, // ...and slides away over this much more
+    lookStrength: 0.65, // how far the camera turns toward the stop's prop
+    lookRelease: 6, // it lets go over this distance past the stop
+    holdDamping: 5, // how briskly the card and paws rise and drop
+    welcome: { width: 2.9, height: 1.5, postHeight: 2.7 },
+    marker: { width: 1.0, height: 0.75, postHeight: 1.9 },
   },
 
   quality: {

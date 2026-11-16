@@ -11,8 +11,12 @@ const TAU = Math.PI * 2;
 // Shared between calls: copy what you need inside place()
 const spot = { x: 0, y: 0, z: 0, u: 0, dist: 0 };
 
-function offer(world, x, z, u, minDist, place) {
+function offer(world, x, z, u, minDist, place, avoidProps = true) {
   const { trail, terrain } = world;
+  if (avoidProps) {
+    // Keep stop props, and the view of them from their stops, unobstructed
+    for (const c of world.keepClear) if (Math.hypot(x - c.x, z - c.z) < c.r) return;
+  }
   if (x < terrain.xMin + 2 || x > terrain.xMax - 2 || z < terrain.zMin + 2 || z > terrain.zMax - 2) return;
   const dist = trail.clearance(x, z);
   if (dist < minDist) return; // inside the trail corridor (true distance, so bends stay clear)
@@ -29,7 +33,7 @@ function offer(world, x, z, u, minDist, place) {
 // zFrom / zTo narrow the stretch of trail covered (defaults: the whole ground).
 export function scatterAlongTrail(world, rng, opts, place) {
   const { trail, terrain, meadow } = world;
-  const { count, minDist, maxDist, falloff = 1, where = 'forest', zFrom = terrain.zMax, zTo = terrain.zMin } = opts;
+  const { count, minDist, maxDist, falloff = 1, where = 'forest', zFrom = terrain.zMax, zTo = terrain.zMin, avoidProps } = opts;
   for (let i = 0; i < count; i++) {
     const z = lerp(zFrom, zTo, rng());
     const sideSign = rng() < 0.5 ? -1 : 1;
@@ -37,7 +41,7 @@ export function scatterAlongTrail(world, rng, opts, place) {
     const s = trail.sampleAtZ(z);
     const x = s.x + sideSign * lateral;
     if (where !== 'any' && meadow.signedDist(x, z) < 0 !== (where === 'meadow')) continue;
-    offer(world, x, z, s.u, minDist, place);
+    offer(world, x, z, s.u, minDist, place, avoidProps);
   }
 }
 

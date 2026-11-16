@@ -187,7 +187,7 @@ export function createFoliage(world, tier) {
 
   // --- Grass clumps along the trail's edges: short under the pines, tall in the aspens ---
   const grass = [];
-  scatterAlongTrail(world, rng, { count: n(f.grass), minDist: 1.55, maxDist: 26, falloff: 2.2 }, (s) => {
+  scatterAlongTrail(world, rng, { count: n(f.grass), minDist: 1.55, maxDist: 26, falloff: 2.2, avoidProps: false }, (s) => {
     const aspen = aspenWeight(s.u);
     const keep = rng() < lerp(0.75, 1, aspen);
     const height = lerp(0.3, 0.6, rng()) * lerp(1, 1.8, aspen);
@@ -202,7 +202,7 @@ export function createFoliage(world, tier) {
 
   // --- Wildflowers: sparse little clusters, one color each ---
   const flowers = [];
-  scatterAlongTrail(world, rng, { count: n(f.flowers), minDist: 1.6, maxDist: 20, falloff: 1.8 }, (s) => {
+  scatterAlongTrail(world, rng, { count: n(f.flowers), minDist: 1.6, maxDist: 20, falloff: 1.8, avoidProps: false }, (s) => {
     const size = lerp(0.35, 0.6, rng()) * lerp(1, 1.5, aspenWeight(s.u));
     const color = flowerColors[Math.floor(rng() * flowerColors.length)];
     flowers.push({ x: s.x, y: s.y - 0.02, z: s.z, sx: size * 1.4, sy: size, sz: size * 1.4, ry: rng() * TAU, color });

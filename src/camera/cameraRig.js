@@ -14,6 +14,7 @@ export function createCameraRig(trail) {
   const tangent = new THREE.Vector3();
   const tangentAhead = new THREE.Vector3();
   const wanted = new THREE.Vector3();
+  const toProp = new THREE.Vector3();
   const gaze = new THREE.Vector3(); // smoothed look direction
   let roll = 0;
   let kick = 0; // current FOV kick, degrees
@@ -21,7 +22,8 @@ export function createCameraRig(trail) {
 
   // velocity is -1..1 (1 = full sprint); the lean grows with speed.
   // gait is the bear's run cycle: { pace, bobY, bobX }.
-  function update(progress, velocity, dt, gait) {
+  // look is what a nearby stop wants: { point, weight } turns the gaze toward its prop.
+  function update(progress, velocity, dt, gait, look) {
     const c = config.camera;
     const ahead = progress + c.lookAhead / trail.length;
 
@@ -36,6 +38,10 @@ export function createCameraRig(trail) {
     // Smooth the direction, not the target point, so a fast run can never
     // leave the target behind the camera
     wanted.subVectors(target, position).normalize();
+    if (look && look.weight > 0) {
+      toProp.subVectors(look.point, position).setY(look.point.y - position.y - c.eyeHeight).normalize();
+      wanted.lerp(toProp, look.weight * config.stops.lookStrength).normalize();
+    }
     if (snapNext) gaze.copy(wanted);
     else gaze.lerp(wanted, 1 - Math.exp(-c.lookDamping * dt)).normalize();
 

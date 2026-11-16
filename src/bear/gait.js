@@ -4,11 +4,15 @@ import { lerp, smoothstep } from '../utils/random.js';
 
 const TAU = Math.PI * 2;
 const rad = THREE.MathUtils.degToRad;
+const REST_GRIP = { x: 0.4, y: -0.3 };
 
 // Forward-kinematics run cycle. Each paw has two joints with set angles (no
 // IK): the shoulder swings the forearm up and forward, the wrist keeps the
 // paw level and flicks it. The paws run half a cycle apart, and scroll speed
 // drives both how fast the cycle turns and how big the swings are.
+//
+// At a stop the paws leave the run cycle for the hold pose: raised either
+// side of the stop card, as if holding it up.
 //
 // Also the source of the head bob: the camera rig reads bobY / bobX, so the
 // bob is locked to the footfalls.
@@ -24,11 +28,14 @@ export function createGait(paws) {
     update,
   };
 
-  // velocity is the scroll controller's -1..1
-  function update(dt, velocity, time) {
+  // speed: 0..1 run speed (scroll velocity, already slowed near stops)
+  // hold:  0..1 how far into the card-holding pose the paws are
+  // grip:  where each paw holds the card, in camera space at config.bear.holdDepth:
+  //        { x: sideways from the middle, y: height }
+  function update(dt, speed, time, hold = 0, grip = REST_GRIP) {
     const b = config.bear;
 
-    const wantedPace = state.forcedPace ?? Math.min(1, Math.abs(velocity) * b.paceGain);
+    const wantedPace = state.forcedPace ?? Math.min(1, speed * b.paceGain);
     state.pace += (wantedPace - state.pace) * (1 - Math.exp(-b.paceDamping * dt));
     const wantedActivity = smoothstep(0.01, 0.12, state.pace);
     state.activity += (wantedActivity - state.activity) * (1 - Math.exp(-b.paceDamping * dt));
@@ -36,7 +43,12 @@ export function createGait(paws) {
     // Speed sets both the stride frequency and the size of the swing
     state.phase = (state.phase + TAU * lerp(b.strideMin, b.strideMax, state.pace) * dt * state.activity) % (TAU * 2);
     if (state.forcedPhase !== null) state.phase = state.forcedPhase;
-    const swing = lerp(0.55, 1, state.pace) * state.activity;
+    const swing = lerp(0.55, 1, state.pace) * state.activity * (1 - hold);
+    const held = smoothstep(0, 1, hold);
+    // Shoulder placed so the wrist lands exactly on the grip point
+    const holdPitch = rad(b.holdPitch);
+    const holdY = grip.y - b.armLength * Math.sin(holdPitch);
+    const holdZ = -b.holdDepth + b.armLength * Math.cos(holdPitch);
 
     for (const { side, shoulder, wrist } of paws) {
       const phi = state.phase + (side > 0 ? Math.PI : 0); // left and right, half a cycle apart
@@ -45,16 +57,22 @@ export function createGait(paws) {
 
       // At rest the paws sit just below the frame, rising and falling with the breath
       const breath = Math.sin(time * 1.3 + side * 0.6) * b.breathe * (1 - state.activity * 0.6);
-      const pitch = rad(lerp(b.restPitch, b.runPitch, state.activity) + b.swing * swing * reach);
+      const runPitch = rad(lerp(b.restPitch, b.runPitch, state.activity) + b.swing * swing * reach);
+      const pitch = lerp(runPitch, holdPitch, held);
 
       shoulder.position.set(
-        side * b.shoulder[0],
-        b.shoulder[1] + b.lift * swing * Math.max(0, carry) + breath,
-        b.shoulder[2] - b.reach * swing * reach,
+        side * lerp(b.shoulder[0], grip.x, held),
+        lerp(b.shoulder[1] + b.lift * swing * Math.max(0, carry), holdY, held) + breath,
+        lerp(b.shoulder[2] - b.reach * swing * reach, holdZ, held),
       );
-      shoulder.rotation.set(pitch, side * rad(b.toeIn), side * 0.08 * swing * carry);
-      // Counter the forearm so the paw stays near level, then flick it through the stride
-      wrist.rotation.x = -pitch * 0.85 + b.flick * swing * carry;
+      shoulder.rotation.set(
+        pitch,
+        side * rad(b.toeIn) * (1 - held),
+        side * lerp(0.08 * swing * carry, -b.holdRoll, held), // holding: pads turned in toward the card
+      );
+      // Counter the forearm so the paw stays near level, then flick it through
+      // the stride; when holding, the paw tips up instead
+      wrist.rotation.x = lerp(-runPitch * 0.85 + b.flick * swing * carry, b.holdWrist, held);
     }
 
     // Two footfalls per stride: the head dips as each paw lands

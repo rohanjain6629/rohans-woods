@@ -19,9 +19,11 @@ import { createFoliage, updateWind } from './scene/foliage.js';
 import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
 import { createPostFx } from './scene/postfx.js';
-import { createStopPlaceholders } from './scene/props/checkpoint.js';
+import { createStops, layoutStops } from './scene/props/checkpoint.js';
 import { createTrail } from './camera/trailPath.js';
 import { createCameraRig } from './camera/cameraRig.js';
+import { createStopEasing } from './camera/stopEasing.js';
+import { createStopCard } from './ui/stopCard.js';
 import { createScrollController } from './scroll/scrollController.js';
 import { createPaws } from './bear/paws.js';
 import { createGait } from './bear/gait.js';
@@ -48,9 +50,11 @@ scene.add(hemiLight, sunLight);
 const trail = createTrail();
 const meadow = createMeadowShape(trail);
 const terrain = createTerrain(trail, meadow, palette);
-const world = { trail, meadow, terrain, palette };
+const stopLayout = layoutStops(stops, trail, meadow);
+const world = { trail, meadow, terrain, palette, keepClear: stopLayout.keepClear };
 
 const forest = createForest(world, tier);
+const stopProps = createStops(stops, world, stopLayout);
 const shafts = createLightShafts(world, sky, tier);
 const particles = createParticles(world, tier);
 scene.add(
@@ -60,7 +64,7 @@ scene.add(
   createUndergrowth(world, tier),
   createFoliage(world, tier),
   createMeadowCover(world, tier),
-  createStopPlaceholders(stops, world),
+  stopProps.group,
   shafts.mesh,
   particles.group,
 );
@@ -77,11 +81,16 @@ const renderer = createRenderer(document.getElementById('scene'), rig.camera, ti
 renderer.info.autoReset = false; // reset by hand so a frame's draw calls (all passes) can be read after it
 const postfx = createPostFx(renderer, scene, rig.camera);
 const scroll = createScrollController(document.getElementById('scroll-spacer'));
-const hint = document.getElementById('scroll-hint');
+const easing = createStopEasing(stops, trail);
+const card = createStopCard(document.getElementById('ui'), stops);
+const look = { point: stopProps.targets[0], weight: 0 };
+let hold = 0; // 0..1: how far up the stop card and the paws holding it are
+const grip = { x: 0.4, y: -0.3 }; // where the paws hold the card, in camera space
+let progress = 0; // where the camera is on the trail (0..1), after stop easing
 
-// Jump straight to a point on the trail, without the camera sweeping there
-function jumpTo(progress) {
-  scroll.jumpTo(progress);
+// Jump straight to a point on the trail (0..1), without the camera sweeping there
+function jumpTo(u) {
+  scroll.jumpTo(easing.toScroll(u));
   rig.snap();
 }
 
@@ -103,19 +112,37 @@ renderer.setAnimationLoop((now) => {
   time += dt;
 
   scroll.update(dt);
-  gait.update(dt, scroll.velocity, time);
-  rig.update(scroll.progress, scroll.velocity, dt, gait);
+  // Scroll progress → trail progress: stops stretch the scroll so the run slows there
+  progress = easing.toTrail(scroll.progress);
+  const speed = Math.abs(scroll.velocity) * easing.speedAt(progress);
+
+  // The nearest stop: raise its card (and the paws), turn the gaze to its prop
+  const stop = easing.at(progress);
+  hold += (stop.show - hold) * (1 - Math.exp(-config.stops.holdDamping * dt));
+  look.point = stopProps.targets[stop.index];
+  look.weight = stop.look;
+  card.update(stop.index, hold);
+  if (hold > 0.01) {
+    // Follow the card's edges as it slides, so the paws stay on it
+    const rect = card.rect();
+    const half = window.innerHeight / 2;
+    const perPixel = (Math.tan(THREE.MathUtils.degToRad(rig.camera.fov) / 2) * config.bear.holdDepth) / half;
+    grip.x = (rect.width / 2 + config.bear.holdOutset) * perPixel;
+    grip.y = (half - (rect.top + rect.height * config.bear.holdHeight)) * perPixel;
+  }
+
+  gait.update(dt, speed, time, hold, grip);
+  rig.update(progress, speed, dt, gait, look);
   sky.update(rig.camera);
   ridge.update(rig.camera);
-  hint.classList.toggle('is-hidden', scroll.progress > 0.005);
 
   // The fog thins as the trail opens into the meadow
   const { density, meadowDensity, openStart, openEnd } = config.fog;
-  scene.fog.density = lerp(density, meadowDensity, smoothstep(openStart, openEnd, scroll.progress));
+  scene.fog.density = lerp(density, meadowDensity, smoothstep(openStart, openEnd, progress));
 
   updateWind(time);
   shafts.update(time, scene.fog.density);
-  particles.update(time, dt, rig.camera, renderer, scroll.velocity, scroll.progress, scene.fog.density);
+  particles.update(time, dt, rig.camera, renderer, speed, progress, scene.fog.density);
 
   renderer.info.reset();
   if (config.post.enabled) postfx.render(time, dt);
@@ -133,7 +160,7 @@ async function setupDebug() {
   const stats = gui.addFolder('Readout');
   for (const key of Object.keys(readout)) stats.add(readout, key).listen().disable();
   setInterval(() => {
-    readout.progress = +scroll.progress.toFixed(3);
+    readout.progress = +progress.toFixed(3);
     readout.velocity = +scroll.velocity.toFixed(2);
     readout.drawCalls = renderer.info.render.calls;
     readout.triangles = renderer.info.render.triangles;
@@ -198,6 +225,18 @@ async function setupDebug() {
   bear.add(config.bear, 'strideMax', 1, 5, 0.05);
   bear.add(config.bear, 'bob', 0, 0.2, 0.005).name('head bob');
   bear.add(config.bear, 'sway', 0, 0.1, 0.005).name('head sway');
+
+  const stopsFolder = gui.addFolder('Stops');
+  stopsFolder.add(config.stops, 'cardRange', 0, 20, 0.5);
+  stopsFolder.add(config.stops, 'cardFade', 0, 20, 0.5);
+  stopsFolder.add(config.stops, 'lookStrength', 0, 1, 0.01);
+  stopsFolder.add(config.stops, 'holdDamping', 1, 15, 0.1);
+  stopsFolder.add(config.bear, 'holdPitch', 0, 85, 0.5);
+  stopsFolder.add(config.bear, 'holdRoll', 0, 1.6, 0.01);
+  stopsFolder.add(config.bear, 'holdWrist', -1, 1.5, 0.01);
+  stopsFolder.add(config.bear, 'holdDepth', 0.4, 2, 0.01);
+  stopsFolder.add(config.bear, 'holdOutset', -40, 120, 1);
+  stopsFolder.add(config.bear, 'holdHeight', 0, 1.5, 0.01);
 
   const scrollFolder = gui.addFolder('Scroll');
   scrollFolder.add(config.scroll, 'progressDamping', 1, 15, 0.1);
