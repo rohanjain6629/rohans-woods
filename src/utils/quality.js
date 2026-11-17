@@ -23,3 +23,11 @@ export function detectQuality() {
   if (touch || (navigator.hardwareConcurrency || 8) <= 4) return 'medium';
   return 'high';
 }
+
+// True when the visitor has asked for less motion. Override with ?motion=reduced or ?motion=full.
+export function prefersReducedMotion() {
+  const override = new URLSearchParams(location.search).get('motion');
+  if (override === 'reduced') return true;
+  if (override === 'full') return false;
+  return matchMedia('(prefers-reduced-motion: reduce)').matches;
+}

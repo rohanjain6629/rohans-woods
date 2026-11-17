@@ -450,3 +450,85 @@ html.can-look:active {
   height: 0 !important;
   pointer-events: none;
 }
+
+/* --- Reduced motion: stops cross-fade instead of the run, and nothing slides --- */
+.stepper {
+  position: absolute;
+  left: 50%;
+  bottom: max(1.2rem, env(safe-area-inset-bottom));
+  display: flex;
+  gap: 0.6rem;
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+
+.stepper__button {
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 2px 0 rgba(58, 42, 28, 0.25),
+    0 8px 22px rgba(20, 14, 8, 0.3);
+  font-family: var(--font-sign);
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stepper__button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.stepper__button:focus-visible {
+  outline: 3px solid #b5651d;
+  outline-offset: 2px;
+}
+
+html.reduced-motion {
+  overflow: hidden; /* the page isn't scrolled: stops are stepped through */
+}
+
+html.reduced-motion .stop-card {
+  transform: translate(-50%, -50%) rotate(-0.8deg);
+  opacity: var(--hold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trail-map__body,
+  .trail-map__toggle svg,
+  .trail-map__stop,
+  .stop-card__go,
+  .lookout-link__label {
+    transition: none;
+  }
+}
+
+/* --- Small screens --- */
+@media (max-width: 40rem) {
+  .stop-card {
+    width: 94vw;
+    min-height: min(24rem, 70vh);
+    min-height: min(24rem, 70dvh);
+    max-height: 86dvh;
+    outline-offset: -0.6rem;
+  }
+
+  .stop-card__close {
+    top: 1rem;
+    right: 1rem;
+  }
+
+  .trail-map {
+    width: 8.4rem;
+  }
+
+  .stop-card__links {
+    flex-direction: column;
+    align-items: center;
+  }
+}

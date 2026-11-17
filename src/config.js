@@ -25,6 +25,8 @@ export const config = {
     rollDamping: 2,
     fovKick: 8, // degrees added at a full sprint
     fovDamping: 2.5,
+    minHorizontalFov: 62, // on tall, narrow screens the view widens to keep at least this much across...
+    maxFov: 92, // ...up to this vertical FOV
   },
 
   bear: {
@@ -48,6 +50,7 @@ export const config = {
     holdDepth: 1.3, // how far in front of the camera the holding paws sit (further = smaller)
     holdOutset: 44, // px from the card's edge out to the middle of each paw
     holdHeight: 0.8, // where on the card the wrists sit: 0 = its top edge, 1 = its bottom
+    restDrop: 0.6, // on a tall screen (wider view) the resting paws sink this much further, per unit of extra view
     bob: 0.05, // head dip per footfall
     sway: 0.025, // side-to-side head sway
   },
@@ -287,9 +290,10 @@ export const config = {
     eyeHeight: 1.75, // inside the cab the bear stands up
     standUp: 3.2, // ...over this last stretch of the climb
     stand: [0, 0.75], // where the bear ends up inside the cab (x, z)
+    standNarrow: [0, 2.4], // ...further back on a narrow screen, so the whole poster wall fits
     gazeAt: 4.5, // the view settles on the poster wall over this last stretch
     // Inside
-    lamp: 11, // lantern light intensity
+    lamp: 9, // lantern light intensity
     lampReach: 11,
     glass: 0.1, // window pane opacity
     poster: { width: 0.5, height: 0.68 },
@@ -306,9 +310,23 @@ export const config = {
     fade: 0.22, // seconds: paper fade when the map jumps the bear to a stop
   },
 
+  // post: run the film-grain pass; samples: its antialiasing (0 = none)
   quality: {
-    high: { pixelRatio: 2, trees: 3000, density: 1 },
-    medium: { pixelRatio: 1.5, trees: 1800, density: 0.6 },
-    low: { pixelRatio: 1, trees: 1000, density: 0.35 },
+    high: { pixelRatio: 2, trees: 3000, density: 1, post: true, samples: 4 },
+    medium: { pixelRatio: 1.5, trees: 1800, density: 0.6, post: true, samples: 2 },
+    low: { pixelRatio: 1, trees: 1000, density: 0.35, post: false, samples: 0 },
+  },
+
+  // If frames run slow anyway, the resolution steps down until they don't
+  governor: {
+    slowFrame: 30, // ms: a frame slower than this counts against the device (about 33 fps)
+    patience: 2.5, // seconds of mostly slow frames before stepping down
+    step: 0.25, // how much pixel ratio each step gives up
+    minPixelRatio: 0.75,
+  },
+
+  // prefers-reduced-motion: no bob, kick or roll, and stops are cross-faded between instead of run
+  reducedMotion: {
+    fade: 0.5, // seconds for the cross-fade between stops
   },
 };

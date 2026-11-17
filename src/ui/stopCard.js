@@ -20,7 +20,9 @@ function goLabel(stop) {
   return 'Keep running';
 }
 
-export function createStopCard(container, stops, { onClose }) {
+//   onClose: the X or Esc. onGo: the card's button (defaults to closing).
+//   goText(stop): overrides what the button says.
+export function createStopCard(container, stops, { onClose, onGo = onClose, goText = goLabel }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'stop-backdrop';
 
@@ -52,7 +54,7 @@ export function createStopCard(container, stops, { onClose }) {
   let returnFocus = null;
 
   parts.close.addEventListener('click', onClose);
-  parts.go.addEventListener('click', onClose);
+  parts.go.addEventListener('click', onGo);
   document.addEventListener('keydown', (event) => {
     if (isOpen && event.key === 'Escape') onClose();
   });
@@ -62,7 +64,7 @@ export function createStopCard(container, stops, { onClose }) {
     parts.title.textContent = stop.title;
     parts.blurb.textContent = stop.blurb ?? '';
     parts.blurb.hidden = !stop.blurb;
-    parts.go.textContent = goLabel(stop);
+    parts.go.textContent = goText(stop) ?? goLabel(stop);
 
     parts.links.replaceChildren(
       ...(stop.links ?? []).map((link) => {

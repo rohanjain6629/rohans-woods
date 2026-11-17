@@ -74,8 +74,11 @@ export function createCameraRig(route) {
     // FOV kick: the view widens into a sprint and eases back
     const wantedKick = c.fovKick * smoothstep(0.25, 1, gait.pace);
     kick = snapNext ? wantedKick : kick + (wantedKick - kick) * (1 - Math.exp(-c.fovDamping * dt));
-    if (Math.abs(camera.fov - (c.fov + kick)) > 0.01) {
-      camera.fov = c.fov + kick;
+    // On a tall, narrow screen the view widens so the trail isn't seen through a slot
+    const widened = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(c.minHorizontalFov) / 2) / camera.aspect));
+    const fov = clamp(widened, c.fov, c.maxFov) + kick;
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
       camera.updateProjectionMatrix();
     }
 

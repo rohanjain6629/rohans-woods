@@ -23,6 +23,7 @@ export function createScrollController(spacer) {
     jumpTo,
     lock,
     unlock,
+    freeze,
   };
 
   // --- Locking: while a stop card is open the page can't be scrolled ---
@@ -57,6 +58,19 @@ export function createScrollController(spacer) {
     window.removeEventListener('touchmove', blockScroll);
     window.removeEventListener('keydown', blockKeys);
     window.removeEventListener('scroll', holdPosition);
+  }
+
+  // Reduced motion: the visitor never scrolls the run; only jumpTo moves it
+  function freeze() {
+    const block = (event) => {
+      if (!inCard(event)) event.preventDefault();
+    };
+    window.addEventListener('wheel', block, { passive: false });
+    window.addEventListener('touchmove', block, { passive: false });
+    window.addEventListener('keydown', (event) => {
+      const typing = event.target instanceof Element && event.target.closest('button, a, [role="link"]');
+      if (SCROLL_KEYS.has(event.key) && !inCard(event) && !(typing && event.key === ' ')) event.preventDefault();
+    });
   }
 
   let first = true;

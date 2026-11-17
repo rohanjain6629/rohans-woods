@@ -48,7 +48,8 @@ rohans-woods/
 ├── package.json
 ├── vite.config.js
 ├── public/
-│   └── favicon.svg            # (later: resume.pdf)
+│   ├── favicon.svg            # (later: resume.pdf)
+│   └── robots.txt
 ├── docs/
 │   ├── references/            # Rohan's reference images, gitignored (copyrighted, inspiration only)
 │   └── screenshots/           # per-phase stills taken by scripts/screenshots.mjs (committed)
@@ -95,9 +96,10 @@ rohans-woods/
     │   ├── stopCard.js        # paper card shown at stops (HTML overlay)
     │   ├── trailMap.js        # paper map: progress marker + a jump button per stop
     │   ├── lookoutLinks.js    # real HTML links laid over the lookout's posters
+    │   ├── stepper.js         # previous / next stop buttons (reduced motion only)
     │   └── styles.css
     └── utils/
-        ├── quality.js         # device-tier detection (high / medium / low)
+        ├── quality.js         # device-tier detection (high / medium / low) + the reduced-motion check
         ├── geometry.js        # vertex-color painting, vertex displacement and merge helpers
         └── random.js          # seeded RNG so the forest is identical on every load
 ```
@@ -203,8 +205,10 @@ export const stops = [
 
 - **Targets:** a steady 60fps on a recent laptop and 30+fps on a mid-range phone.
 - **Budget:** fewer than about 150 draw calls. Instance everything repeated. Cap pixel ratio by tier (high 2, medium 1.5, low 1).
-- **Quality tiers** (`utils/quality.js`, detected from GPU and screen size, overridable with `?quality=low`): scale tree count, grass density, particle count and light shafts per tier.
-- **`prefers-reduced-motion`:** turn off head bob, FOV kick and camera roll, and replace the run with gentle cross-fades between stops.
+- **Quality tiers** (`utils/quality.js`, detected from GPU and screen size, overridable with `?quality=low`): scale tree count, grass density, particle count and light shafts per tier. The post pass is antialiased less on medium and skipped on low. A governor in `renderer.js` steps the pixel ratio down (never back up) if most frames over a few seconds run under about 33 fps.
+- **`prefers-reduced-motion`** (or `?motion=reduced` / `?motion=full` to override): head bob, FOV kick and camera roll are off, the page doesn't scroll, and the run is replaced by a paper cross-fade from stop to stop. The stop card's button becomes "Next stop", `stepper.js` adds previous / next buttons, and the trail map still jumps anywhere. Cards fade in instead of sliding.
+- **Small and tall screens:** the vertical FOV widens to keep `config.camera.minHorizontalFov` across, the resting paws sink to stay below the frame, the bear stands further back in the cab so the poster wall fits, and the trail map starts folded.
+- **Loading cover:** `#loading` in `index.html` (styled inline so it paints before any script) lifts after the second rendered frame.
 - Dispose of geometries and materials you replace. No memory leaks while tweaking in dev.
 
 ## Build phases
@@ -218,7 +222,7 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 - [x] **Phase 4: Bear paws.** Paw meshes, forward-kinematics gait, head bob, FOV kick (roll already landed in Phase 2).
 - [x] **Phase 5: Stops.** Welcome sign, checkpoint props, camera easing at stops, the paper stop card, the paws holding up the card.
 - [x] **Phase 6: Ending and navigation.** Lookout tower on the meadow hill (exterior, then interior with links) and the paper trail map nav.
-- [ ] **Phase 7: Polish and ship.** Quality tiers, mobile pass, reduced motion, loading screen, Lighthouse check, production deploy.
+- [ ] **Phase 7: Polish and ship.** Quality tiers, mobile pass, reduced motion, loading screen, Lighthouse check, production deploy. _(All built except the production deploy. Lighthouse on the production build, desktop preset, headless: accessibility 100, best practices 100, SEO 91 before `robots.txt` was added, performance 77 with software rendering.)_
 
 ## Later backlog (don't start these unless Rohan asks)
 

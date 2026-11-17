@@ -75,6 +75,8 @@ export function createLookoutAscent(trail, terrain, spot) {
   points.push(foot);
 
   const q = H / 4;
+  const narrow = window.innerWidth / window.innerHeight < 0.8;
+  const stand = [(narrow ? L.standNarrow : L.stand)[0], H, (narrow ? L.standNarrow : L.stand)[1]];
   const local = [
     [p, lerp(footY, q, 0.55), 0.6],
     [p, q, -p],
@@ -86,7 +88,7 @@ export function createLookoutAscent(trail, terrain, spot) {
     [p, H, p],
     [p, H, 0.35],
     [half - 1.2, H, 0],
-    [L.stand[0], H, L.stand[1]],
+    stand,
   ];
   for (const [x, y, z] of local) points.push(toWorld(x, y, z));
 
@@ -453,7 +455,7 @@ function buildPosters(stop, palette) {
   const L = config.lookout;
   const { H, half } = plan();
   const { width, height } = L.poster;
-  const slots = [-2.22, -1.62, 1.62, 2.22];
+  const slots = [-2.13, -1.58, 1.58, 2.13];
   const geometry = new THREE.PlaneGeometry(width, height);
 
   return (stop.links ?? []).slice(0, slots.length).map((link, i) => {
@@ -504,7 +506,7 @@ export function createLookout(stop, palette, ascent) {
 
   // The lantern: the only local light in the woods
   const lamp = new THREE.PointLight(palette.lampLight, L.lamp, L.lampReach, 1.6);
-  lamp.position.set(0, H + 1.8, 0.3);
+  lamp.position.set(0, H + 1.55, 0.3);
   group.add(lamp);
 
   group.userData.posters = posters;

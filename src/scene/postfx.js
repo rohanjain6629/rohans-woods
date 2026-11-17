@@ -49,10 +49,10 @@ const GrainVignetteShader = {
 
 // The post pass: scene → output color → subtle film grain + vignette.
 // config.post.enabled (and the ?debug panel) switches it off.
-export function createPostFx(renderer, scene, camera) {
+export function createPostFx(renderer, scene, camera, samples = 4) {
   const size = renderer.getDrawingBufferSize(new THREE.Vector2());
   // Multisampled so the composer doesn't cost us antialiasing
-  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
+  const target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples });
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(new OutputPass());

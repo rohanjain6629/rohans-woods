@@ -6,7 +6,7 @@ import './ui/styles.css';
 
 import { config } from './config.js';
 import { stops } from './content/stops.js';
-import { detectQuality } from './utils/quality.js';
+import { detectQuality, prefersReducedMotion } from './utils/quality.js';
 import { clamp, lerp, smoothstep } from './utils/random.js';
 import { palettes } from './scene/palette.js';
 import { createRenderer } from './scene/renderer.js';
@@ -28,6 +28,7 @@ import { createStopEasing } from './camera/stopEasing.js';
 import { createStopCard } from './ui/stopCard.js';
 import { createTrailMap } from './ui/trailMap.js';
 import { createLookoutLinks } from './ui/lookoutLinks.js';
+import { createStepper } from './ui/stepper.js';
 import { createScrollController } from './scroll/scrollController.js';
 import { createPaws } from './bear/paws.js';
 import { createGait } from './bear/gait.js';
@@ -35,7 +36,18 @@ import { createGait } from './bear/gait.js';
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
 const tier = detectQuality();
+const quality = config.quality[tier];
 const palette = palettes[config.palette];
+config.post.enabled &&= quality.post;
+
+// Reduced motion: no head bob, FOV kick or roll, and the run itself is
+// replaced by cross-fades from stop to stop (see travelTo and the stepper)
+const reduced = prefersReducedMotion();
+if (reduced) {
+  Object.assign(config.bear, { bob: 0, sway: 0 });
+  Object.assign(config.camera, { fovKick: 0, rollMax: 0 });
+  document.documentElement.classList.add('reduced-motion');
+}
 
 // --- World ---
 const scene = new THREE.Scene();
@@ -89,16 +101,26 @@ rig.camera.add(paws.group);
 scene.add(rig.camera);
 const renderer = createRenderer(document.getElementById('scene'), rig.camera, tier);
 renderer.info.autoReset = false; // reset by hand so a frame's draw calls (all passes) can be read after it
-const postfx = createPostFx(renderer, scene, rig.camera);
+const postfx = quality.post ? createPostFx(renderer, scene, rig.camera, quality.samples) : null;
 const scroll = createScrollController(document.getElementById('scroll-spacer'));
 const easing = createStopEasing(journey, route);
 const ui = document.getElementById('ui');
-const card = createStopCard(ui, journey, { onClose: closeCard });
+const card = createStopCard(ui, journey, {
+  onClose: closeCard,
+  // With reduced motion the card's button is how you move on: it fades to the next stop
+  onGo: () => (reduced && openStop >= 0 && openStop < journey.length - 1 ? travelTo(journey[openStop + 1].t) : closeCard()),
+  goText: (stop) => (reduced && stop.type !== 'end' ? 'Next stop' : null),
+});
+const stepper = reduced
+  ? createStepper(ui, { onStep: (direction) => travelTo(journey[clamp(nearestStop + direction, 0, journey.length - 1)].t) })
+  : null;
+let nearestStop = 0;
 const map = createTrailMap(ui, journey, route, stopLayout.spots[endIndex], { onJump: (index) => travelTo(journey[index].t) });
 const links = createLookoutLinks(ui, stopProps.posters, rig.camera, { onFocus: () => (pointer.drag = 0) });
 const fade = document.createElement('div');
 fade.className = 'jump-fade';
-fade.style.setProperty('--fade', `${config.map.fade}s`);
+const fadeTime = reduced ? config.reducedMotion.fade : config.map.fade;
+fade.style.setProperty('--fade', `${fadeTime}s`);
 ui.append(fade);
 const look = { point: stopProps.targets[0], weight: 0 };
 const around = { yaw: 0, pitch: 0 }; // looking about inside the cab
@@ -163,7 +185,7 @@ function travelTo(u) {
   travelling = setTimeout(() => {
     jumpTo(u);
     fade.classList.remove('is-on');
-  }, config.map.fade * 1000);
+  }, fadeTime * 1000);
 }
 
 // Inside the cab the pointer turns the bear's head: a little by where the
@@ -187,10 +209,11 @@ window.addEventListener('pointerdown', (event) => {
 });
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => (pointer.last = null));
 
+if (reduced) scroll.freeze();
 if (debug) setupDebug();
 if (debug || import.meta.env.DEV) {
   // Hooks for scripts/screenshots.mjs
-  window.__woods = { ready: true, tier, jumpTo, config, closeCard, end: route.max, map,
+  window.__woods = { ready: true, tier, reduced, jumpTo, config, closeCard, end: route.max, map,
     // Stills are taken looking straight ahead, wherever the real mouse happens to be
     setLookAround: (on) => {
       pointer.on = on;
@@ -208,7 +231,9 @@ if (debug || import.meta.env.DEV) {
 
 // --- The one render loop ---
 let last = performance.now();
+let previousFrame = last;
 let time = 0;
+let frames = 0;
 renderer.setAnimationLoop((now) => {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
@@ -220,11 +245,15 @@ renderer.setAnimationLoop((now) => {
   progress = easing.toTrail(scroll.progress);
   // Run speed is how fast the camera is really moving, so the paws always match the ground
   const moved = jumped ? 0 : Math.abs(progress - previous) * trail.length;
-  const speed = Math.min(1, moved / Math.max(dt, 1e-3) / config.bear.sprintSpeed);
+  const speed = reduced ? 0 : Math.min(1, moved / Math.max(dt, 1e-3) / config.bear.sprintSpeed);
   jumped = false;
+  renderer.userData.watch((now - previousFrame) / 1000);
+  previousFrame = now;
 
   // The nearest stop: turn the gaze to its prop, and open its card on arrival
   const stop = easing.at(progress);
+  nearestStop = stop.index;
+  stepper?.update(nearestStop, journey.length);
   look.point = stopProps.targets[stop.index];
   // A checkpoint gets a glance on the way past; the lookout's poster wall gets the whole view
   look.weight =
@@ -259,6 +288,10 @@ renderer.setAnimationLoop((now) => {
   }
 
   gait.update(dt, speed, time, hold, grip);
+  // A tall screen sees further down: keep the resting paws just below the frame there too
+  const tanHalf = (degrees) => Math.tan(THREE.MathUtils.degToRad(degrees) / 2);
+  const extraView = Math.max(0, tanHalf(rig.camera.fov) / tanHalf(config.camera.fov + config.camera.fovKick) - 1);
+  paws.group.position.y = -config.bear.restDrop * extraView * (1 - gait.activity) * (1 - hold);
   rig.update(progress, speed, dt, gait, look, around);
   sky.update(rig.camera);
   ridge.update(rig.camera);
@@ -272,8 +305,11 @@ renderer.setAnimationLoop((now) => {
   particles.update(time, dt, rig.camera, renderer, speed, progress, scene.fog.density);
 
   renderer.info.reset();
-  if (config.post.enabled) postfx.render(time, dt);
+  if (config.post.enabled && postfx) postfx.render(time, dt);
   else renderer.render(scene, rig.camera);
+
+  // The woods are on screen: lift the loading cover (after a second frame, so shaders are compiled)
+  if (++frames === 2) document.getElementById('loading')?.classList.add('is-done');
 });
 
 // --- Dev tuning panel (?debug). Add &p=0.5 to start partway down the trail. ---
@@ -322,7 +358,7 @@ async function setupDebug() {
   light.add(config.trees, 'shadowOpacity', 0, 1, 0.01).onChange((v) => (forest.blobMaterial.opacity = v));
 
   const air = gui.addFolder('Atmosphere');
-  air.add(config.post, 'enabled').name('film grain + vignette');
+  if (postfx) air.add(config.post, 'enabled').name('film grain + vignette');
   air.add(config.post, 'grain', 0, 0.2, 0.005);
   air.add(config.post, 'vignette', 0, 1, 0.01);
   air.add(config.shafts, 'opacity', 0, 0.6, 0.01).name('light shafts');
