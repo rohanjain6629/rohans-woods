@@ -6,7 +6,8 @@ export const config = {
   palette: 'goldenMorning',
 
   scroll: {
-    spacerVh: 1400, // height of the scroll spacer: taller = a slower run
+    spacerVh: 950, // height of the scroll spacer: taller = a slower run and more scrolling between stops
+    maxSpeed: 24, // speed limit: the bear never runs faster than this (units per second), however fast the scrolling
     followRate: 6, // how tightly the run follows the scrollbar: higher = snappier, lower = glides over wheel steps
     velocityDamping: 2.5, // higher = run speed reacts faster
     velocityMax: 2500, // px/s of scrolling that counts as a full sprint (velocity = 1)
@@ -41,7 +42,7 @@ export const config = {
     flick: 0.55, // radians of wrist flick through the stride
     strideMin: 1.1, // strides per second at a walk...
     strideMax: 2.7, // ...and at a full sprint
-    sprintSpeed: 38, // camera speed (units per second) that counts as a full sprint
+    sprintSpeed: 24, // camera speed (units per second) that counts as a full sprint (the speed limit)
     paceDamping: 2.5, // lower = the stride winds up and down more gradually
     breathe: 0.012,
     holdPitch: 58, // degrees: forearm angle while holding up the stop card
@@ -60,22 +61,22 @@ export const config = {
     // Bends alternate left / right; A and B are the two tight S-curves.
     points: [
       [0, 0, 0],
-      [30, 0, 0.2],
-      [65, 11, 1.0],
-      [110, -10, 2.0],
-      [152, 8, 0.8],
-      [184, -11, -0.4], // S-curve A
-      [216, 10, -1.0],
-      [248, -8, -0.2],
-      [295, 9, 1.6],
-      [327, -11, 0.4], // S-curve B
-      [359, 11, -0.6],
-      [391, -7, 0.2],
-      [428, 4, 1.6],
-      [460, -3, 3.0], // the crest: the meadow opens beyond it
-      [495, 2, 1.2],
-      [530, 4, 0.5],
-      [560, 0, 2.0], // foot of the lookout hill
+      [22, 0, 0.2],
+      [49, 9, 1.0],
+      [82, -8, 2.0],
+      [114, 6.5, 0.8],
+      [138, -9, -0.4], // S-curve A
+      [162, 8, -1.0],
+      [186, -6.5, -0.2],
+      [221, 7, 1.6],
+      [245, -9, 0.4], // S-curve B
+      [269, 9, -0.6],
+      [293, -5.5, 0.2],
+      [321, 3, 1.6],
+      [345, -2.5, 3.0], // the crest: the meadow opens beyond it
+      [371, 1.5, 1.2],
+      [398, 3, 0.5],
+      [420, 0, 2.0], // foot of the lookout hill
     ],
     width: 2.6,
     ribbonSegments: 1200,
@@ -147,8 +148,8 @@ export const config = {
   },
 
   meadow: {
-    centerU: 0.965, // where on the trail the clearing is centered
-    radius: 82,
+    centerU: 0.985, // where on the trail the clearing is centered
+    radius: 72,
     wobble: [0.1, 0.06, 0.04], // how irregular the clearing's edge is
     hillHeight: 4.5, // the lookout's low hill
     hillRadius: 38,

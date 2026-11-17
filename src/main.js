@@ -242,7 +242,11 @@ renderer.setAnimationLoop((now) => {
   scroll.update(dt);
   // Scroll progress → trail progress: stops stretch the scroll so the run slows there
   const previous = progress;
-  progress = easing.toTrail(scroll.progress);
+  const wanted = easing.toTrail(scroll.progress);
+  // The speed limit: however far ahead the scrollbar gets, the bear closes the
+  // gap at no more than maxSpeed (less near stops and on the stair), then catches up
+  const limit = (config.scroll.maxSpeed * easing.speedAt(previous) * dt) / trail.length;
+  progress = jumped ? wanted : previous + clamp(wanted - previous, -limit, limit);
   // Run speed is how fast the camera is really moving, so the paws always match the ground
   const moved = jumped ? 0 : Math.abs(progress - previous) * trail.length;
   const speed = reduced ? 0 : Math.min(1, moved / Math.max(dt, 1e-3) / config.bear.sprintSpeed);
@@ -411,6 +415,7 @@ async function setupDebug() {
   lookoutFolder.add(config.lookout, 'dragTurn', 0, 6, 0.1);
 
   const scrollFolder = gui.addFolder('Scroll');
+  scrollFolder.add(config.scroll, 'maxSpeed', 5, 60, 1).name('speed limit');
   scrollFolder.add(config.scroll, 'followRate', 1, 15, 0.1);
   scrollFolder.add(config.scroll, 'velocityDamping', 1, 15, 0.1);
   scrollFolder.add(config.scroll, 'velocityMax', 500, 6000, 50);
