@@ -269,6 +269,8 @@ export function createRidgeline(palette) {
     { ...r.near, radius: r.radius * 0.94, color: palette.ridgeNear, seed: 47 },
   ];
 
+  const painted = []; // per layer: its color attribute, to repaint when the horizon changes
+
   for (const layer of layers) {
     const crest = new THREE.Color(layer.color).lerp(horizon, layer.fade);
     const levels = [-40, 10]; // below these the ridge is pure horizon color
@@ -311,11 +313,25 @@ export function createRidgeline(palette) {
     );
     mesh.frustumCulled = false;
     group.add(mesh);
+    painted.push({ attribute: geometry.attributes.color, layer });
   }
 
   function update(camera) {
     group.position.set(camera.position.x, 0, camera.position.z);
   }
 
-  return { group, update };
+  // The time of day changes the horizon: both ridges fade toward the new color
+  const crest = new THREE.Color();
+  function setHorizon(color) {
+    for (const { attribute, layer } of painted) {
+      crest.set(layer.color).lerp(color, layer.fade);
+      for (let i = 0; i < attribute.count; i++) {
+        const tint = i % 3 === 2 ? crest : color;
+        attribute.setXYZ(i, tint.r, tint.g, tint.b);
+      }
+      attribute.needsUpdate = true;
+    }
+  }
+
+  return { group, update, setHorizon };
 }

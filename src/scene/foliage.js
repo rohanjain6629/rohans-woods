@@ -45,7 +45,16 @@ export function swaying(material) {
 // Unlit, vertex-colored, swaying: for grass and flowers, whose thin blades
 // would shade unevenly if lit.
 export function createBladeMaterial() {
-  return swaying(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  const material = swaying(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+  blades.push(material);
+  return material;
+}
+
+const blades = [];
+
+// Being unlit, blades don't see the light change through the day: tint them to match
+export function tintBlades(color) {
+  for (const material of blades) material.color.copy(color);
 }
 
 function coloredGeometry(positions, colors) {

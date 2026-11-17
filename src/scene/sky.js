@@ -63,8 +63,17 @@ export function createSky(palette) {
   const sunDirection = uniforms.sunDirection.value;
 
   // Call after changing sky values in config (debug panel)
+  let sunElevation = config.sky.sunElevation;
+
+  // The time of day moves the sun up and down (degrees above the horizon)
+  function setElevation(degrees) {
+    if (degrees === sunElevation) return;
+    sunElevation = degrees;
+    applyConfig();
+  }
+
   function applyConfig() {
-    const { sunElevation, sunAzimuth, sunSize, sunGlow, gradientExponent } = config.sky;
+    const { sunAzimuth, sunSize, sunGlow, gradientExponent } = config.sky;
     const elevation = THREE.MathUtils.degToRad(sunElevation);
     const azimuth = THREE.MathUtils.degToRad(sunAzimuth);
     // The trail heads toward -Z; azimuth swings the sun to the right of it
@@ -84,5 +93,5 @@ export function createSky(palette) {
     mesh.position.copy(camera.position);
   }
 
-  return { mesh, uniforms, sunDirection, applyConfig, update };
+  return { mesh, uniforms, sunDirection, applyConfig, setElevation, update };
 }

@@ -170,5 +170,5 @@ export function createParticles(world, tier) {
     leaves.points.visible = inForest > 0.01;
   }
 
-  return { group, update };
+  return { group, update, uniforms: { dust: dust.uniforms, leaves: leaves.uniforms } };
 }

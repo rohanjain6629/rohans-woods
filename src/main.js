@@ -19,6 +19,7 @@ import { createFoliage, updateWind } from './scene/foliage.js';
 import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
 import { createPostFx } from './scene/postfx.js';
+import { createTimeOfDay } from './scene/timeOfDay.js';
 import { createStops, layoutStops } from './scene/props/checkpoint.js';
 import { createLookoutAscent } from './scene/props/lookout.js';
 import { createTrail } from './camera/trailPath.js';
@@ -90,6 +91,8 @@ scene.add(
   shafts.mesh,
   particles.group,
 );
+
+const timeOfDay = createTimeOfDay({ scene, sky, ridge, hemiLight, sunLight, shafts, particles });
 
 // --- Camera, renderer, scroll ---
 const rig = createCameraRig(route);
@@ -304,6 +307,7 @@ renderer.setAnimationLoop((now) => {
   const { density, meadowDensity, openStart, openEnd } = config.fog;
   scene.fog.density = lerp(density, meadowDensity, smoothstep(openStart, openEnd, progress));
 
+  timeOfDay.update(progress / route.max);
   updateWind(time);
   shafts.update(time, scene.fog.density);
   particles.update(time, dt, rig.camera, renderer, speed, progress, scene.fog.density);
@@ -337,6 +341,11 @@ async function setupDebug() {
   fog.add(config.fog, 'density', 0, 0.05, 0.0005).name('forest density');
   fog.add(config.fog, 'meadowDensity', 0, 0.03, 0.0005).name('meadow density');
 
+  const day = gui.addFolder('Time of day');
+  const retime = () => (config.timeOfDay.dirty = true);
+  day.add(config.timeOfDay, 'enabled').name('shift along the trail').onChange(retime);
+  day.add(config.timeOfDay, 'grassFollow', 0, 1, 0.01).onChange(retime);
+
   const skyFolder = gui.addFolder('Sky');
   const colors = { top: palette.skyTop, horizon: palette.horizon, sun: palette.sun };
   skyFolder.addColor(colors, 'top').onChange((v) => sky.uniforms.topColor.value.set(v));
@@ -357,8 +366,8 @@ async function setupDebug() {
   skyFolder.close();
 
   const light = gui.addFolder('Light');
-  light.add(config.light, 'hemiIntensity', 0, 5, 0.05).onChange((v) => (hemiLight.intensity = v));
-  light.add(config.light, 'sunIntensity', 0, 6, 0.05).onChange((v) => (sunLight.intensity = v));
+  light.add(config.light, 'hemiIntensity', 0, 5, 0.05).onChange(retime);
+  light.add(config.light, 'sunIntensity', 0, 6, 0.05).onChange(retime);
   light.add(config.trees, 'shadowOpacity', 0, 1, 0.01).onChange((v) => (forest.blobMaterial.opacity = v));
 
   const air = gui.addFolder('Atmosphere');

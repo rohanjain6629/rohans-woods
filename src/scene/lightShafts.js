@@ -132,5 +132,5 @@ export function createLightShafts(world, sky, tier) {
     uniforms.uOpacity.value = config.shafts.opacity;
   }
 
-  return { mesh, update };
+  return { mesh, update, uniforms };
 }

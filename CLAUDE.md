@@ -64,7 +64,8 @@ rohans-woods/
     │   ├── renderer.js        # WebGLRenderer, resize handling, pixel-ratio cap
     │   ├── sky.js             # gradient sky dome + sun disc
     │   ├── terrain.js         # ground, rolling hills, trail ribbon mesh, distant ridgeline
-    │   ├── palette.js         # palette definitions + lerp helpers (time-of-day wiring is a LATER task)
+    │   ├── palette.js         # palette definitions + lerp helpers
+    │   ├── timeOfDay.js       # dawn → midday → dusk along the route: sky, fog, light and grass tint
     │   ├── zones.js           # forest-zone weights along the trail (pines / aspens / thinning / meadow)
     │   ├── textures.js        # procedural grain CanvasTexture + the shared flat-shaded material
     │   ├── meadow.js          # meadow clearing shape, lookout hill, swaying meadow grass + flower patches
@@ -131,14 +132,14 @@ rohans-woods/
 - **No real-time shadows.** Fake grounding with dark blob-shadow decals under trees and props.
 - **Sign text:** draw it onto a `CanvasTexture` (Alfa Slab One), not `TextGeometry`.
 
-**Palette (single time of day for now, "golden morning")**
+**Palette ("golden morning" is the base; the day shifts around it, see below)**
 - Forest greens from deep (#17301F) to sage (#86A877)
 - Aspen bark: off-white (#EDE8DA) with charcoal marks (#2B2B2A)
 - Aspen leaves: yellow-green (#B8C46A)
 - Wood (signs, lookout): #8A5A3B, with posts #6B4A30
 - Cream paper / UI: #F5EAD0 with ink #3A2A1C
 - Sky: warm cream-gold at the horizon, cooler and lighter toward the top
-- Define dawn, midday and dusk palettes in `palette.js`, but **don't** wire the time-of-day shift to scroll yet (later task).
+- **Time of day follows the route** (`timeOfDay.js`, keys in `config.timeOfDay`): dawn at the trailhead, golden morning, a high midday sun in the aspens, golden again, then dusk over the meadow and the lookout. Only the sky, fog, ridgeline, light colors and strengths, sun height, shafts, dust and a tint on the unlit grass change; the forest's vertex colors are painted once. `?debug` can switch the shift off, which gives the fixed golden-morning look.
 
 **Trees**
 - **Pines:** 3–4 stacked cones per tree, slightly offset and jittered, plus a thin trunk cylinder. Randomize scale, rotation and a small color tint per instance.
@@ -223,12 +224,13 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 - [x] **Phase 5: Stops.** Welcome sign, checkpoint props, camera easing at stops, the paper stop card, the paws holding up the card.
 - [x] **Phase 6: Ending and navigation.** Lookout tower on the meadow hill (exterior, then interior with links) and the paper trail map nav.
 - [ ] **Phase 7: Polish and ship.** Quality tiers, mobile pass, reduced motion, loading screen, Lighthouse check, production deploy. _(All built except the production deploy. Lighthouse on the production build, desktop preset, headless: accessibility 100, best practices 100, SEO 91 before `robots.txt` was added, performance 77 with software rendering.)_
+- [x] **Phase 8: Time of day.** The day passes along the route, dawn to dusk (the first backlog item, promoted when Rohan asked for the next phase).
 
 ## Later backlog (don't start these unless Rohan asks)
 
 - [ ] Final stop list, order and content (Rohan)
 - [ ] Welcome sign wording and tagline
-- [ ] Time-of-day color shift tied to progress (dawn → midday → dusk)
+- [x] Time-of-day color shift tied to progress (dawn → midday → dusk)
 - [ ] Ambient forest sound with a mute toggle (off by default)
 - [ ] Bear personality moments at stops (sitting, sniffing, waving)
 - [ ] Scroll behavior: snap to stops vs. free scroll with slow zones

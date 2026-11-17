@@ -125,6 +125,22 @@ export const config = {
     sunGlow: 0.45,
   },
 
+  // The day passes along the route: `at` is 0 at the trailhead and 1 inside the
+  // lookout. Each key names a palette (palette.js), the sun's height in
+  // degrees, and how strong the sun and sky light are there.
+  timeOfDay: {
+    enabled: true,
+    keys: [
+{ at: 0, palette: 'dawn', elevation: 7, sun: 0.85, hemi: 0.9 },
+      { at: 0.25, palette: 'goldenMorning', elevation: 14, sun: 1, hemi: 1 },
+      { at: 0.48, palette: 'midday', elevation: 30, sun: 1.05, hemi: 1.05 },
+      { at: 0.66, palette: 'goldenMorning', elevation: 15, sun: 1, hemi: 1 },
+      { at: 0.86, palette: 'dusk', elevation: 6, sun: 0.9, hemi: 0.85 }, // sunset over the meadow, before the climb
+      { at: 1, palette: 'dusk', elevation: 4, sun: 0.8, hemi: 0.8 },
+    ],
+    grassFollow: 0.85, // how far the unlit grass and flowers take on the light's tint
+  },
+
   ridge: {
     radius: 370, // follows the camera like the sky
     segments: 120,
