@@ -8,5 +8,18 @@ export const stops = [
   { id: 'stop-2', t: 0.36, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-3', t: 0.54, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-4', t: 0.72, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
-  { id: 'lookout', t: 1.0, type: 'end', title: 'TODO', links: [] },
+  // The lookout's links become the posters pinned up inside the cab. A link
+  // whose href is still 'TODO' shows as a poster but doesn't go anywhere yet.
+  {
+    id: 'lookout',
+    t: 1.0,
+    type: 'end',
+    title: 'TODO',
+    links: [
+      { label: 'Résumé', href: 'TODO' },
+      { label: 'Email', href: 'TODO' },
+      { label: 'LinkedIn', href: 'TODO' },
+      { label: 'GitHub', href: 'TODO' },
+    ],
+  },
 ];

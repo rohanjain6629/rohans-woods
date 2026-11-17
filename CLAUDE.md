@@ -78,12 +78,14 @@ rohans-woods/
     │   │   └── scatter.js     # instanced placement along the trail, keeps the trail clear
     │   └── props/
     │       ├── welcomeSign.js
-    │       ├── checkpoint.js  # trail-marker board used at each stop
-    │       └── lookout.js     # fire lookout tower (exterior + interior)
+    │       ├── checkpoint.js  # trail-marker board used at each stop; lays out and builds every stop's prop
+    │       ├── lookout.js     # fire lookout tower (stilts, stair, cab, interior) + the climb path into it
+    │       └── poster.js      # CanvasTexture posters for the lookout's links
     ├── camera/
     │   ├── trailPath.js       # the trail as a CatmullRomCurve3
-    │   ├── stopEasing.js      # scroll progress ↔ trail progress: slow zones at stops, card and gaze weights
-    │   └── cameraRig.js       # follows the path: look-ahead, head bob, roll on curves, FOV kick, stop easing
+    │   ├── route.js           # the whole journey: the trail (u 0..1) plus the climb into the lookout (u 1..max)
+    │   ├── stopEasing.js      # scroll progress ↔ route progress: slow zones at stops and on the stair
+    │   └── cameraRig.js       # follows the route: look-ahead, head bob, roll on curves, FOV kick, looking around in the cab
     ├── bear/
     │   ├── paws.js            # paw meshes built from primitives, parented to the camera
     │   └── gait.js            # forward-kinematics run cycle driven by speed (see "Bear animation")
@@ -91,7 +93,8 @@ rohans-woods/
     │   └── scrollController.js # ScrollTrigger → progress (0..1) + smoothed velocity
     ├── ui/
     │   ├── stopCard.js        # paper card shown at stops (HTML overlay)
-    │   ├── trailMap.js        # paper map progress / navigation
+    │   ├── trailMap.js        # paper map: progress marker + a jump button per stop
+    │   ├── lookoutLinks.js    # real HTML links laid over the lookout's posters
     │   └── styles.css
     └── utils/
         ├── quality.js         # device-tier detection (high / medium / low)
@@ -102,8 +105,9 @@ rohans-woods/
 ## Architecture
 
 - **One render loop** in `main.js`. Each frame: read `progress` and `velocity` from `scrollController`, update `cameraRig`, `gait`, particles and UI, then render.
-- **Scroll model:** a fixed full-screen `<canvas>` sits behind a tall invisible spacer div (`config.scroll.spacerVh`, currently `1100vh` for a trail about 600 units long; a taller spacer means a slower run). ScrollTrigger scrubs `progress` from 0 to 1 over the spacer. The run follows the scrollbar through a critically damped spring (`config.scroll.followRate`), which keeps the camera's speed continuous across scroll-wheel steps. Run speed, and so the paws' stride, comes from how fast the camera is actually moving along the trail (`config.bear.sprintSpeed`), not from the raw scroll velocity.
+- **Scroll model:** a fixed full-screen `<canvas>` sits behind a tall invisible spacer div (`config.scroll.spacerVh`, currently `1400vh` for a trail about 600 units long plus the climb; a taller spacer means a slower run). ScrollTrigger scrubs `progress` from 0 to 1 over the spacer. The run follows the scrollbar through a critically damped spring (`config.scroll.followRate`), which keeps the camera's speed continuous across scroll-wheel steps. Run speed, and so the paws' stride, comes from how fast the camera is actually moving along the trail (`config.bear.sprintSpeed`), not from the raw scroll velocity.
 - **Trail:** `trailPath.js` builds a winding `CatmullRomCurve3` from hand-placed control points in `config.js` (`[distance, lateral offset, height]`). It has **at least 6 bends alternating left and right, including 2 tight S-curves**, plus gentle rises and dips (max about 3 units). It never doubles back in z. `trail.nearest(x, z)` gives the true distance to the trail, which terrain flattening and every scatter use to keep the corridor clear on bends. The camera samples `getPointAt(progress)` and looks at `getPointAt(progress + lookAhead)`. Stops are defined by their `t` (0..1) on this curve.
+- **Route:** `route.js` joins the trail to the climb up the lookout. One number `u` runs along it: `0..1` is trail progress (what stops' `t` means) and `1..route.max` is the climb, measured in trail lengths. The camera rig, stop easing and the map all work in `u`. The lookout stop (`type: 'end'`) sits at `route.max`, inside the cab, whatever its `t` says.
 - **Paws** are children of the camera, so they stay fixed in the view.
 - **Content is data:** scene code reads `src/content/stops.js` and never hardcodes achievement text.
 - **Tunables live in `config.js`.** No magic numbers scattered in scene files. Expose the important ones in lil-gui under `?debug` so Rohan can tweak the look live.
@@ -153,7 +157,9 @@ rohans-woods/
 - **Distant ridgeline:** two layered low-poly silhouettes that follow the camera like the sky, unfogged, fading to the horizon color at their base.
 - **Post pass:** subtle film grain and vignette. Keep it subtle; it should add tooth, not noise.
 
-**The lookout tower (ending):** a wooden tower on stilts, on a low hill in the meadow at the trail's end (a gray box until Phase 6). The camera climbs or enters the cab. The interior is warm and cluttered in the way of the reference image: windows looking out over the forest, a desk, a pennant, and posters pinned to the walls. Each poster or object becomes a clickable link (résumé, email, LinkedIn, GitHub). Build the exterior first and the interior second.
+**The lookout tower (ending):** a wooden tower on stilts, on a low hill in the meadow at the trail's end. A stair wraps once around the stilts; the trail's run-out leads straight to its foot. The camera climbs it at a walk, crosses the catwalk and goes in through the door, where the bear stands up (`config.lookout.eyeHeight`) facing the poster wall. The interior is warm and cluttered in the way of the reference image: windows looking out over the forest, a desk, a pennant, a cot, a stove, a lantern (the scene's one point light) and posters pinned to the walls. There is one poster per entry in the lookout stop's `links` (résumé, email, LinkedIn, GitHub); `lookoutLinks.js` lays a real `<a>` over each, so they click, tab and open like normal links. A link whose `href` is still `'TODO'` shows its poster but goes nowhere. Inside the cab the mouse nudges the view and dragging (mouse or finger) turns it all the way round. The whole tower is one merged mesh plus glass and posters.
+
+**The trail map:** a paper map pinned top-left (folded away by default on small screens). It draws the real trail top-down with its bends exaggerated, a bear marker that follows progress, and a button at every stop that jumps there behind a quick paper fade. An open stop card sits over it.
 
 ## Camera feel
 
@@ -187,7 +193,7 @@ export const stops = [
   { id: 'stop-2',    t: 0.36, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-3',    t: 0.54, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-4',    t: 0.72, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
-  { id: 'lookout',   t: 1.0,  type: 'end',        title: 'TODO', links: [] },
+  { id: 'lookout',   t: 1.0,  type: 'end',        title: 'TODO', links: [{ label: 'Résumé', href: 'TODO' }, /* Email, LinkedIn, GitHub */] },
 ];
 ```
 
@@ -211,7 +217,7 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 - [x] **Phase 3: Atmosphere.** Light shafts, drifting leaves and dust, grass clumps / ferns / shrubs / wildflowers, swaying meadow grass and flower patches, film-grain + vignette pass, final color and fog tuning.
 - [x] **Phase 4: Bear paws.** Paw meshes, forward-kinematics gait, head bob, FOV kick (roll already landed in Phase 2).
 - [x] **Phase 5: Stops.** Welcome sign, checkpoint props, camera easing at stops, the paper stop card, the paws holding up the card.
-- [ ] **Phase 6: Ending and navigation.** Lookout tower on the meadow hill (exterior, then interior with links) and the paper trail map nav.
+- [x] **Phase 6: Ending and navigation.** Lookout tower on the meadow hill (exterior, then interior with links) and the paper trail map nav.
 - [ ] **Phase 7: Polish and ship.** Quality tiers, mobile pass, reduced motion, loading screen, Lighthouse check, production deploy.
 
 ## Later backlog (don't start these unless Rohan asks)

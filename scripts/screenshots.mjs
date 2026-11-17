@@ -26,6 +26,7 @@ page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
 await page.goto(url, { waitUntil: 'load' });
 await page.waitForFunction(() => window.__woods?.ready, null, { timeout: 30000 });
 await page.waitForTimeout(1500);
+await page.evaluate(() => window.__woods.setLookAround(false)); // stills look straight ahead, wherever the real mouse is
 
 if (!checkOnly) {
   mkdirSync(outDir, { recursive: true });
@@ -40,6 +41,17 @@ if (!checkOnly) {
     await page.screenshot({ path: file });
     const info = await page.evaluate(() => window.__woods.info());
     console.log(`t=${t.toFixed(2)}  draw calls ${info.calls}  triangles ${info.triangles}  -> ${file}`);
+  }
+
+  // The climb and the cab: positions between the trail's end (1.0) and the route's end
+  const end = await page.evaluate(() => window.__woods.end);
+  for (const [name, f] of [['approach', 0.12], ['stairs-1', 0.42], ['stairs-2', 0.72], ['cab', 1]]) {
+    await page.evaluate((p) => window.__woods.jumpTo(p), 1 + (end - 1) * f);
+    await page.waitForTimeout(1200);
+    const file = `${outDir}/lookout-${name}.png`;
+    await page.screenshot({ path: file });
+    const info = await page.evaluate(() => window.__woods.info());
+    console.log(`lookout ${name}  draw calls ${info.calls}  triangles ${info.triangles}  -> ${file}`);
   }
 
   // Average fps over one full scripted scroll, trailhead to lookout

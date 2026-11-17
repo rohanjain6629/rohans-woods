@@ -6,7 +6,7 @@ export const config = {
   palette: 'goldenMorning',
 
   scroll: {
-    spacerVh: 1100, // height of the scroll spacer: taller = a slower run
+    spacerVh: 1400, // height of the scroll spacer: taller = a slower run
     followRate: 6, // how tightly the run follows the scrollbar: higher = snappier, lower = glides over wheel steps
     velocityDamping: 2.5, // higher = run speed reacts faster
     velocityMax: 2500, // px/s of scrolling that counts as a full sprint (velocity = 1)
@@ -261,6 +261,49 @@ export const config = {
     holdDamping: 5, // how briskly the card and paws rise and drop
     welcome: { width: 2.9, height: 1.5, postHeight: 2.7 },
     marker: { width: 1.0, height: 0.75, postHeight: 1.9 },
+  },
+
+  // The fire lookout at the trail's end. Sizes are in the tower's own space:
+  // y = 0 at its base, +z facing back down the trail.
+  lookout: {
+    floorHeight: 8.5, // cab floor above the ground
+    cabHalf: 2.7, // half the cab's width
+    catwalk: 1.25, // width of the deck around the cab; the stairs wrap the tower in the same strip
+    stairWidth: 1.1,
+    footReach: 1.6, // the first flight starts this far out in front of the tower
+    wallHeight: 2.7,
+    sill: 0.95, // windows run from here...
+    lintel: 2.2, // ...up to here
+    roofRise: 1.9,
+    roofOverhang: 0.9,
+    legTop: 2.35, // half-spacing of the stilts under the cab...
+    legBase: 2.6, // ...and at the ground
+    railHeight: 0.95,
+    clearRadius: 6, // nothing is planted this close to the tower
+    shadow: 6.2,
+    // The climb
+    climbSpeed: 0.4, // fraction of full speed on the stairs
+    lookAhead: 3.2, // the camera looks this far ahead on the stairs (shorter than on the trail)
+    eyeHeight: 1.75, // inside the cab the bear stands up
+    standUp: 3.2, // ...over this last stretch of the climb
+    stand: [0, 0.75], // where the bear ends up inside the cab (x, z)
+    gazeAt: 4.5, // the view settles on the poster wall over this last stretch
+    // Inside
+    lamp: 11, // lantern light intensity
+    lampReach: 11,
+    glass: 0.1, // window pane opacity
+    poster: { width: 0.5, height: 0.68 },
+    lookYaw: 14, // degrees the mouse's position turns the view inside the cab
+    lookPitch: 6,
+    dragTurn: 2.4, // radians turned by dragging across the whole window
+    dragMax: 165, // degrees: how far round a drag can turn the view
+    lookDamping: 4,
+  },
+
+  map: {
+    lateral: 2.6, // the trail's bends are exaggerated this much on the paper map
+    doodles: 34, // little trees drawn beside the mapped trail
+    fade: 0.22, // seconds: paper fade when the map jumps the bear to a stop
   },
 
   quality: {

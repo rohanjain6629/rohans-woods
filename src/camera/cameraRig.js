@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { clamp, smoothstep } from '../utils/random.js';
 
-// Follows the trail: sits at eye height on the curve, looks a little way
-// ahead with a smoothed gaze, leans into bends, bobs with the bear's
-// footfalls and widens its FOV at a sprint. Stop easing arrives in Phase 5.
-export function createCameraRig(trail) {
+// Follows the route (the trail, then the climb into the lookout): sits at eye
+// height on it, looks a little way ahead with a smoothed gaze, leans into
+// bends, bobs with the bear's footfalls and widens its FOV at a sprint.
+export function createCameraRig(route) {
   const { fov, near, far } = config.camera;
   const camera = new THREE.PerspectiveCamera(fov, window.innerWidth / window.innerHeight, near, far);
 
@@ -16,6 +16,7 @@ export function createCameraRig(trail) {
   const wanted = new THREE.Vector3();
   const toProp = new THREE.Vector3();
   const gaze = new THREE.Vector3(); // smoothed look direction
+  const view = new THREE.Vector3(); // ...plus any looking around
   let roll = 0;
   let kick = 0; // current FOV kick, degrees
   let snapNext = true;
@@ -23,36 +24,47 @@ export function createCameraRig(trail) {
   // velocity is -1..1 (1 = full sprint); the lean grows with speed.
   // gait is the bear's run cycle: { pace, bobY, bobX }.
   // look is what a nearby stop wants: { point, weight } turns the gaze toward its prop.
-  function update(progress, velocity, dt, gait, look) {
+  // around is the visitor looking about inside the cab: { yaw, pitch } in radians.
+  function update(progress, velocity, dt, gait, look, around) {
     const c = config.camera;
-    const ahead = progress + c.lookAhead / trail.length;
+    const length = route.trailLength;
+    const ahead = progress + route.lookAheadAt(progress) / length;
+    const eye = route.eyeAt(progress);
 
-    trail.curve.getPointAt(progress, position);
-    trail.curve.getPointAt(Math.min(ahead, 1), target);
-    if (ahead > 1) {
-      // Past the end of the trail: keep looking straight on
-      trail.curve.getTangentAt(1, tangent);
-      target.addScaledVector(tangent, (ahead - 1) * trail.length);
+    route.pointAt(progress, position);
+    route.pointAt(Math.min(ahead, route.max), target);
+    if (ahead > route.max) {
+      // Past the end of the route: keep looking straight on
+      route.tangentAt(route.max, tangent);
+      target.addScaledVector(tangent, (ahead - route.max) * length);
     }
 
     // Smooth the direction, not the target point, so a fast run can never
     // leave the target behind the camera
     wanted.subVectors(target, position).normalize();
     if (look && look.weight > 0) {
-      toProp.subVectors(look.point, position).setY(look.point.y - position.y - c.eyeHeight).normalize();
-      wanted.lerp(toProp, look.weight * config.stops.lookStrength).normalize();
+      toProp.subVectors(look.point, position);
+      toProp.y -= eye;
+      wanted.lerp(toProp.normalize(), look.weight).normalize();
     }
     if (snapNext) gaze.copy(wanted);
     else gaze.lerp(wanted, 1 - Math.exp(-c.lookDamping * dt)).normalize();
 
-    position.y += c.eyeHeight + gait.bobY;
-    camera.position.copy(position);
-    camera.lookAt(target.copy(position).add(gaze));
+    view.copy(gaze);
+    if (around && (around.yaw || around.pitch)) {
+      const yaw = Math.atan2(gaze.x, gaze.z) + around.yaw;
+      const pitch = clamp(Math.asin(clamp(gaze.y, -1, 1)) + around.pitch, -1.3, 1.3);
+      view.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    }
 
-    // Lean into the bend: positive turn = bending left = roll left
-    trail.curve.getTangentAt(progress, tangent);
-    trail.curve.getTangentAt(Math.min(progress + c.rollAhead / trail.length, 1), tangentAhead);
-    const turn = tangent.z * tangentAhead.x - tangent.x * tangentAhead.z;
+    position.y += eye + gait.bobY;
+    camera.position.copy(position);
+    camera.lookAt(target.copy(position).add(view));
+
+    // Lean into the bend: positive turn = bending left = roll left. The climb is taken upright.
+    route.tangentAt(Math.min(progress, 1), tangent);
+    route.tangentAt(Math.min(progress + c.rollAhead / length, 1), tangentAhead);
+    const turn = progress >= 1 ? 0 : tangent.z * tangentAhead.x - tangent.x * tangentAhead.z;
     const pace = 0.35 + 0.65 * Math.min(1, Math.abs(velocity) * 3);
     const wantedRoll = THREE.MathUtils.degToRad(clamp(turn * c.rollGain * pace, -c.rollMax, c.rollMax));
     roll = snapNext ? wantedRoll : roll + (wantedRoll - roll) * (1 - Math.exp(-c.rollDamping * dt));

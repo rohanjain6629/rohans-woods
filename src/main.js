@@ -7,7 +7,7 @@ import './ui/styles.css';
 import { config } from './config.js';
 import { stops } from './content/stops.js';
 import { detectQuality } from './utils/quality.js';
-import { lerp, smoothstep } from './utils/random.js';
+import { clamp, lerp, smoothstep } from './utils/random.js';
 import { palettes } from './scene/palette.js';
 import { createRenderer } from './scene/renderer.js';
 import { createSky } from './scene/sky.js';
@@ -20,10 +20,14 @@ import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
 import { createPostFx } from './scene/postfx.js';
 import { createStops, layoutStops } from './scene/props/checkpoint.js';
+import { createLookoutAscent } from './scene/props/lookout.js';
 import { createTrail } from './camera/trailPath.js';
+import { createRoute } from './camera/route.js';
 import { createCameraRig } from './camera/cameraRig.js';
 import { createStopEasing } from './camera/stopEasing.js';
 import { createStopCard } from './ui/stopCard.js';
+import { createTrailMap } from './ui/trailMap.js';
+import { createLookoutLinks } from './ui/lookoutLinks.js';
 import { createScrollController } from './scroll/scrollController.js';
 import { createPaws } from './bear/paws.js';
 import { createGait } from './bear/gait.js';
@@ -51,7 +55,13 @@ const trail = createTrail();
 const meadow = createMeadowShape(trail);
 const terrain = createTerrain(trail, meadow, palette);
 const stopLayout = layoutStops(stops, trail, meadow);
-const world = { trail, meadow, terrain, palette, keepClear: stopLayout.keepClear };
+// The route is the trail plus the climb into the lookout. Stops keep their t
+// in stops.js; the lookout's stop sits at the very end of the route, in the cab.
+const endIndex = stops.findIndex((stop) => stop.type === 'end');
+const ascent = createLookoutAscent(trail, terrain, stopLayout.spots[endIndex]);
+const route = createRoute(trail, ascent);
+const journey = stops.map((stop) => (stop.type === 'end' ? { ...stop, t: route.max } : stop));
+const world = { trail, meadow, terrain, palette, ascent, keepClear: stopLayout.keepClear };
 
 const forest = createForest(world, tier);
 const stopProps = createStops(stops, world, stopLayout);
@@ -70,7 +80,7 @@ scene.add(
 );
 
 // --- Camera, renderer, scroll ---
-const rig = createCameraRig(trail);
+const rig = createCameraRig(route);
 
 // The bear: paws ride on the camera, so the camera has to be in the scene
 const paws = createPaws(palette);
@@ -81,15 +91,24 @@ const renderer = createRenderer(document.getElementById('scene'), rig.camera, ti
 renderer.info.autoReset = false; // reset by hand so a frame's draw calls (all passes) can be read after it
 const postfx = createPostFx(renderer, scene, rig.camera);
 const scroll = createScrollController(document.getElementById('scroll-spacer'));
-const easing = createStopEasing(stops, trail);
-const card = createStopCard(document.getElementById('ui'), stops, { onClose: closeCard });
+const easing = createStopEasing(journey, route);
+const ui = document.getElementById('ui');
+const card = createStopCard(ui, journey, { onClose: closeCard });
+const map = createTrailMap(ui, journey, route, stopLayout.spots[endIndex], { onJump: (index) => travelTo(journey[index].t) });
+const links = createLookoutLinks(ui, stopProps.posters, rig.camera, { onFocus: () => (pointer.drag = 0) });
+const fade = document.createElement('div');
+fade.className = 'jump-fade';
+fade.style.setProperty('--fade', `${config.map.fade}s`);
+ui.append(fade);
 const look = { point: stopProps.targets[0], weight: 0 };
+const around = { yaw: 0, pitch: 0 }; // looking about inside the cab
+const pointer = { x: 0, y: 0, drag: 0, last: null, on: true };
 let hold = 0; // 0..1: how far up the stop card and the paws holding it are
 const grip = { x: 0.4, y: -0.3 }; // where the paws hold the card, in camera space
-let progress = 0; // where the camera is on the trail (0..1), after stop easing
+let progress = 0; // where the camera is on the route (0..1 the trail, on to route.max up the lookout), after stop easing
 
 // --- Stop cards: arriving at a stop opens its card and locks scrolling until it's closed ---
-const armed = stops.map(() => true); // a stop re-arms once the bear has run well clear of it
+const armed = journey.map(() => true); // a stop re-arms once the bear has run well clear of it
 let openStop = -1;
 let cardsOn = true;
 let lastStop = -1;
@@ -100,7 +119,7 @@ function openCard(index) {
   openStop = index;
   armed[index] = false;
   card.open(index);
-  scroll.lock(easing.toScroll(stops[index].t)); // settle exactly on the stop
+  scroll.lock(easing.toScroll(journey[index].t)); // settle exactly on the stop
 }
 
 function closeCard() {
@@ -111,7 +130,7 @@ function closeCard() {
 }
 
 function updateStopCard(stop, dt) {
-  stops.forEach((s, i) => {
+  journey.forEach((s, i) => {
     if (Math.abs(progress - s.t) * trail.length > config.stops.slowZone) armed[i] = true;
   });
 
@@ -127,7 +146,7 @@ function updateStopCard(stop, dt) {
   card.update(hold);
 }
 
-// Jump straight to a point on the trail (0..1), without the camera sweeping there
+// Jump straight to a point on the route, without the camera sweeping there
 function jumpTo(u) {
   closeCard();
   lastStop = -1; // a jump over a stop isn't running through it
@@ -136,10 +155,47 @@ function jumpTo(u) {
   rig.snap();
 }
 
+// The map's jump: the same cut, hidden behind a quick paper fade
+let travelling = 0;
+function travelTo(u) {
+  clearTimeout(travelling);
+  fade.classList.add('is-on');
+  travelling = setTimeout(() => {
+    jumpTo(u);
+    fade.classList.remove('is-on');
+  }, config.map.fade * 1000);
+}
+
+// Inside the cab the pointer turns the bear's head: a little by where the
+// mouse is, and all the way round by dragging sideways (mouse or finger)
+window.addEventListener('pointermove', (event) => {
+  if (!pointer.on) return;
+  if (event.pointerType === 'mouse') {
+    pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+    pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
+  }
+  if (pointer.last !== null) {
+    const limit = THREE.MathUtils.degToRad(config.lookout.dragMax);
+    const turned = ((event.clientX - pointer.last) / window.innerWidth) * config.lookout.dragTurn;
+    pointer.drag = clamp(pointer.drag + turned, -limit, limit);
+    pointer.last = event.clientX;
+  }
+});
+window.addEventListener('pointerdown', (event) => {
+  const onUi = event.target instanceof Element && event.target.closest('.stop-card, .trail-map, .lookout-link, .lil-gui');
+  if (pointer.on && !onUi && route.inside(progress) > 0.5) pointer.last = event.clientX;
+});
+for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => (pointer.last = null));
+
 if (debug) setupDebug();
 if (debug || import.meta.env.DEV) {
   // Hooks for scripts/screenshots.mjs
-  window.__woods = { ready: true, tier, jumpTo, config, closeCard,
+  window.__woods = { ready: true, tier, jumpTo, config, closeCard, end: route.max, map,
+    // Stills are taken looking straight ahead, wherever the real mouse happens to be
+    setLookAround: (on) => {
+      pointer.on = on;
+      pointer.x = pointer.y = pointer.drag = 0;
+    },
     setCards: (on) => {
       cardsOn = on;
       if (!on) closeCard();
@@ -170,8 +226,29 @@ renderer.setAnimationLoop((now) => {
   // The nearest stop: turn the gaze to its prop, and open its card on arrival
   const stop = easing.at(progress);
   look.point = stopProps.targets[stop.index];
-  look.weight = stop.look;
+  // A checkpoint gets a glance on the way past; the lookout's poster wall gets the whole view
+  look.weight =
+    stop.index === endIndex
+      ? smoothstep(config.lookout.gazeAt, 0.6, route.remaining(progress))
+      : stop.look * config.stops.lookStrength;
   updateStopCard(stop, dt);
+
+  // In the cab: look around with the pointer, and the posters become links
+  const inside = route.inside(progress);
+  const free = inside * (1 - hold); // the view stays put while a card is up
+  const L = config.lookout;
+  const settle = 1 - Math.exp(-L.lookDamping * dt);
+  const yaw = free * (THREE.MathUtils.degToRad(L.lookYaw) * -pointer.x + pointer.drag);
+  around.yaw += (yaw - around.yaw) * settle;
+  around.pitch += (free * THREE.MathUtils.degToRad(L.lookPitch) * -pointer.y - around.pitch) * settle;
+  if (inside === 0) pointer.drag = 0;
+  const canLook = free > 0.9;
+  if (canLook !== ui.classList.contains('can-look')) {
+    ui.classList.toggle('can-look', canLook);
+    document.documentElement.classList.toggle('can-look', canLook);
+  }
+  links.update(inside > 0.98 && openStop < 0 && hold < 0.05, dt);
+  map.update(progress, openStop);
   if (hold > 0.01) {
     // Follow the card's edges as it slides, so the paws stay on it
     const rect = card.rect();
@@ -182,7 +259,7 @@ renderer.setAnimationLoop((now) => {
   }
 
   gait.update(dt, speed, time, hold, grip);
-  rig.update(progress, speed, dt, gait, look);
+  rig.update(progress, speed, dt, gait, look, around);
   sky.update(rig.camera);
   ridge.update(rig.camera);
 
@@ -286,6 +363,16 @@ async function setupDebug() {
   stopsFolder.add(config.bear, 'holdDepth', 0.4, 2, 0.01);
   stopsFolder.add(config.bear, 'holdOutset', -40, 120, 1);
   stopsFolder.add(config.bear, 'holdHeight', 0, 1.5, 0.01);
+
+  const tower = stopProps.group.getObjectByName(journey[endIndex].id);
+  const lookoutFolder = gui.addFolder('Lookout');
+  lookoutFolder.add(config.lookout, 'lamp', 0, 40, 0.5).onChange((v) => (tower.userData.lamp.intensity = v));
+  lookoutFolder.add(config.lookout, 'glass', 0, 0.5, 0.01).onChange((v) => (tower.userData.glass.opacity = v));
+  lookoutFolder.add(config.lookout, 'eyeHeight', 1, 2.3, 0.01);
+  lookoutFolder.add(config.lookout, 'lookAhead', 1, 9, 0.1);
+  lookoutFolder.add(config.lookout, 'lookYaw', 0, 60, 1);
+  lookoutFolder.add(config.lookout, 'lookPitch', 0, 30, 1);
+  lookoutFolder.add(config.lookout, 'dragTurn', 0, 6, 0.1);
 
   const scrollFolder = gui.addFolder('Scroll');
   scrollFolder.add(config.scroll, 'followRate', 1, 15, 0.1);

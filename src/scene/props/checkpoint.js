@@ -4,7 +4,7 @@ import { hash2, lerp } from '../../utils/random.js';
 import { displace, hashPoint, paint, prepare } from '../../utils/geometry.js';
 import { getFlatMaterial } from '../textures.js';
 import { buildBoard, buildPost, createBoardTexture, createWelcomeSign, drawSignText } from './welcomeSign.js';
-import { createLookoutPlaceholder } from './lookout.js';
+import { createLookout, lookoutSpot } from './lookout.js';
 
 // A small stack of stones at the foot of a marker
 function buildCairn(palette, seed) {
@@ -77,10 +77,7 @@ export function layoutStops(stops, trail, meadow) {
   const up = new THREE.Vector3(0, 1, 0);
 
   const spots = stops.map((stop, i) => {
-    if (stop.type === 'end') {
-      const t = meadow.lookoutFacing;
-      return { x: meadow.lookout.x, z: meadow.lookout.z, facing: Math.atan2(-t.x, -t.z) };
-    }
+    if (stop.type === 'end') return { ...lookoutSpot(meadow), tower: true };
     // A little past the stop, off to alternating sides
     const u = Math.min(stop.t + ahead / trail.length, 1);
     trail.curve.getPointAt(u, point);
@@ -99,6 +96,7 @@ export function layoutStops(stops, trail, meadow) {
   // along the view from its stop
   const keepClear = [];
   for (const spot of spots) {
+    if (spot.tower) keepClear.push({ x: spot.x, z: spot.z, r: config.lookout.clearRadius });
     if (!spot.viewer) continue;
     keepClear.push({ x: spot.x, z: spot.z, r: 3 });
     for (const f of [0.25, 0.5, 0.75]) {
@@ -109,9 +107,11 @@ export function layoutStops(stops, trail, meadow) {
 }
 
 // Builds the prop for every stop in stops.js and stands it at its spot.
-// Returns the group plus, per stop, the point the camera should glance at.
+// Returns the group plus, per stop, the point the camera should glance at,
+// and the lookout's posters ({ mesh, link }).
 export function createStops(stops, world, layout) {
   const { terrain, palette } = world;
+  let posters = [];
   const group = new THREE.Group();
   const targets = [];
   let number = 0;
@@ -122,8 +122,9 @@ export function createStops(stops, world, layout) {
     let lookHeight;
 
     if (stop.type === 'end') {
-      prop = createLookoutPlaceholder(palette);
-      lookHeight = 7;
+      prop = createLookout(stop, palette, world.ascent);
+      prop.add(groundShadow(config.lookout.shadow, palette));
+      posters = prop.userData.posters;
     } else if (stop.type === 'welcome') {
       prop = createWelcomeSign(stop, palette);
       prop.add(groundShadow(1.7, palette));
@@ -139,8 +140,9 @@ export function createStops(stops, world, layout) {
     prop.position.set(spot.x, terrain.heightAt(spot.x, spot.z) - 0.1, spot.z);
     prop.rotation.y = spot.facing;
     group.add(prop);
-    targets.push(new THREE.Vector3(spot.x, prop.position.y + lookHeight, spot.z));
+    // The lookout's target is the poster wall inside the cab
+    targets.push(stop.type === 'end' ? world.ascent.gaze : new THREE.Vector3(spot.x, prop.position.y + lookHeight, spot.z));
   });
 
-  return { group, targets };
+  return { group, targets, posters };
 }

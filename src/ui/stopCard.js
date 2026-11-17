@@ -3,12 +3,15 @@
 // the visitor closes it (the X, the button, or Esc), so a stop can't be
 // scrolled past unread. All of its words about the stop come from stops.js.
 
-function label(stop, stops) {
+export function label(stop, stops) {
   if (stop.type === 'welcome') return 'Trailhead';
   if (stop.type === 'end') return 'The lookout';
   const checkpoints = stops.filter((s) => s.type === 'checkpoint');
   return `Checkpoint ${checkpoints.indexOf(stop) + 1} of ${checkpoints.length}`;
 }
+
+// A link is ready once Rohan has given it a real address
+export const isReady = (link) => Boolean(link.href) && link.href !== 'TODO';
 
 // What the button that sends you on your way says
 function goLabel(stop) {
@@ -64,11 +67,18 @@ export function createStopCard(container, stops, { onClose }) {
     parts.links.replaceChildren(
       ...(stop.links ?? []).map((link) => {
         const item = document.createElement('li');
+        if (!isReady(link)) {
+          // No address yet: the placeholder stays visible, but it isn't a link
+          item.textContent = `${link.label} (TODO)`;
+          return item;
+        }
         const a = document.createElement('a');
         a.textContent = link.label;
         a.href = link.href;
-        a.target = '_blank';
-        a.rel = 'noopener';
+        if (!link.href.startsWith('mailto:')) {
+          a.target = '_blank';
+          a.rel = 'noopener';
+        }
         item.append(a);
         return item;
       }),

@@ -63,6 +63,17 @@ const base = {
   post: '#6B4A30',
   paper: '#F5EAD0',
   ink: '#3A2A1C',
+
+  // the lookout
+  plank: '#B08458', // lighter boards inside the cab
+  lining: '#CDAE84', // paler still: the cab's inside walls and ceiling
+  roof: '#3E4A3B',
+  iron: '#2A2623',
+  blanket: '#B8483A',
+  canvas: '#5C7A5A',
+  lampGlow: '#FFD98A',
+  lampLight: '#FFC983',
+  posters: ['#C8553D', '#2F6F6A', '#D9A441', '#4B5D8A'],
 };
 
 export const palettes = {
