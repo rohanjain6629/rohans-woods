@@ -82,7 +82,11 @@ rohans-woods/
     │       ├── welcomeSign.js
     │       ├── checkpoint.js  # trail-marker board used at each stop; lays out and builds every stop's prop
     │       ├── lookout.js     # fire lookout tower (stilts, stair, cab, interior) + the climb path into it
-    │       └── poster.js      # CanvasTexture posters for the lookout's links
+    │       ├── poster.js      # CanvasTexture posters for the lookout's links
+    │       ├── bearModel.js   # a whole low-poly bear with four jointed legs (background bears, the tree stop)
+    │       ├── treeStop.js    # the special checkpoint: a bear has chased a squirrel up a pine
+    │       └── squirrel.js    # faceted-blob helpers for small creatures
+    │   ├── bears.js           # background bears walking their own loops beside the trail
     ├── camera/
     │   ├── trailPath.js       # the trail as a CatmullRomCurve3
     │   ├── route.js           # the whole journey: the trail (u 0..1) plus the climb into the lookout (u 1..max)
@@ -93,11 +97,14 @@ rohans-woods/
     │   └── gait.js            # forward-kinematics run cycle driven by speed (see "Bear animation")
     ├── scroll/
     │   └── scrollController.js # ScrollTrigger → progress (0..1) + smoothed velocity
+    ├── audio/
+    │   └── ambience.js        # synthesized forest sound: wind, birds, crickets at dusk, rustle, footfalls
     ├── ui/
     │   ├── stopCard.js        # paper card shown at stops (HTML overlay)
     │   ├── trailMap.js        # paper map: progress marker + a jump button per stop
     │   ├── lookoutLinks.js    # real HTML links laid over the lookout's posters
     │   ├── stepper.js         # previous / next stop buttons (reduced motion only)
+    │   ├── soundToggle.js     # the sound on / off button (off by default)
     │   └── styles.css
     └── utils/
         ├── quality.js         # device-tier detection (high / medium / low) + the reduced-motion check
@@ -184,6 +191,8 @@ The bear is two front paws in first person. Each paw is built from primitives: a
 - At zero speed the paws rest just below the frame with a subtle breathing sway.
 - **Stop pose:** the paws rise into view and "hold up" the stop card. The card is a large paper dialog that opens when the bear arrives at a stop and **locks scrolling until the visitor closes it** (the X, the card's button, or Esc), so a stop can't be scrolled past unread; a stop re-arms once the bear has run well clear of it. It slides up in sync with the paws; each frame the paws are placed on the card's on-screen edges, so they follow it at any window size. Trees and other tall scatter are kept off the stop props and out of the sightline from each stop to its prop.
 
+**Goodbye wave:** when the visitor closes a stop card themselves, the right paw comes up beside the view and waves (`config.bear.waveTime`). Not on jumps or under reduced motion.
+
 ### Rohan's bear animation notes
 > _TODO: Rohan will add detailed notes here. Until then, use the starting implementation above._
 
@@ -199,6 +208,8 @@ export const stops = [
   { id: 'lookout',   t: 1.0,  type: 'end',        title: 'TODO', links: [{ label: 'Résumé', href: 'TODO' }, /* Email, LinkedIn, GitHub */] },
 ];
 ```
+
+A checkpoint can carry `prop: 'tree'` to use the special tree stop (a bear has chased a squirrel up a pine, and the numbered board is nailed to the trunk) instead of the usual post and cairn. `stop-4` uses it for now.
 
 **Never invent achievement content.** Use the `TODO` placeholders until Rohan supplies real text.
 
@@ -225,18 +236,19 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 - [x] **Phase 6: Ending and navigation.** Lookout tower on the meadow hill (exterior, then interior with links) and the paper trail map nav.
 - [ ] **Phase 7: Polish and ship.** Quality tiers, mobile pass, reduced motion, loading screen, Lighthouse check, production deploy. _(All built except the production deploy. Lighthouse on the production build, desktop preset, headless: accessibility 100, best practices 100, SEO 91 before `robots.txt` was added, performance 77 with software rendering.)_
 - [x] **Phase 8: Time of day.** The day passes along the route, dawn to dusk (the first backlog item, promoted when Rohan asked for the next phase).
+- [x] **Phase 9: Life in the woods.** Background bears, the tree checkpoint, the goodbye wave and ambient sound (backlog items, done when Rohan asked to finish the project).
 
 ## Later backlog (don't start these unless Rohan asks)
 
 - [ ] Final stop list, order and content (Rohan)
 - [ ] Welcome sign wording and tagline
 - [x] Time-of-day color shift tied to progress (dawn → midday → dusk)
-- [ ] Ambient forest sound with a mute toggle (off by default)
-- [ ] Bear personality moments at stops (sitting, sniffing, waving)
+- [x] Ambient forest sound with a mute toggle (off by default). Synthesized in the browser, no audio files; it muffles inside the cab
+- [ ] Bear personality moments at stops (sitting, sniffing, waving). _Waving is done (the goodbye wave); sitting and sniffing are not._
 - [ ] Scroll behavior: snap to stops vs. free scroll with slow zones
 - [ ] Wire in Rohan's bear animation notes
-- [ ] Extra bears in the scene (1–2 background bears running or ambling)
-- [ ] Special stop: a bear chases something up a tree, and that tree is a checkpoint
+- [x] Extra bears in the scene (1–2 background bears running or ambling). One in the aspen grove, one in the meadow (`config.bears.roam`)
+- [x] Special stop: a bear chases something up a tree, and that tree is a checkpoint (`prop: 'tree'`, a squirrel)
 - [ ] Custom domain on Vercel
 - [ ] Résumé PDF + contact links for the lookout
 

@@ -26,7 +26,12 @@ export function createGait(paws) {
     forcedPace: null, // set to a number to hold a pace (screenshots, debug)
     forcedPhase: null, // ...and to freeze the stride at one point
     update,
+    // A goodbye wave with the right paw
+    wave() {
+      waving = config.bear.waveTime;
+    },
   };
+  let waving = 0; // seconds of wave left
 
   // speed: 0..1 run speed (how fast the camera is actually moving; 1 = full sprint)
   // hold:  0..1 how far into the card-holding pose the paws are
@@ -49,6 +54,10 @@ export function createGait(paws) {
     const holdPitch = rad(b.holdPitch);
     const holdY = grip.y - b.armLength * Math.sin(holdPitch);
     const holdZ = -b.holdDepth + b.armLength * Math.cos(holdPitch);
+
+    waving = Math.max(0, waving - dt);
+    // Eases in and out over the wave's length
+    const wave = waving > 0 ? Math.sin(Math.PI * (1 - waving / b.waveTime)) ** 0.5 : 0;
 
     for (const { side, shoulder, wrist } of paws) {
       const phi = state.phase + (side > 0 ? Math.PI : 0); // left and right, half a cycle apart
@@ -73,6 +82,19 @@ export function createGait(paws) {
       // Counter the forearm so the paw stays near level, then flick it through
       // the stride; when holding, the paw tips up instead
       wrist.rotation.x = lerp(-runPitch * 0.85 + b.flick * swing * carry, b.holdWrist, held);
+
+      // The wave: the right paw comes up beside the view and waggles
+      if (side > 0 && wave > 0) {
+        shoulder.position.set(
+          lerp(shoulder.position.x, 0.44, wave),
+          lerp(shoulder.position.y, -0.62, wave),
+          lerp(shoulder.position.z, -0.42, wave),
+        );
+        shoulder.rotation.x = lerp(shoulder.rotation.x, rad(64), wave);
+        shoulder.rotation.y = lerp(shoulder.rotation.y, 0, wave);
+        shoulder.rotation.z = lerp(shoulder.rotation.z, -0.15 + Math.sin(time * 11) * 0.38, wave);
+        wrist.rotation.x = lerp(wrist.rotation.x, 0.75, wave);
+      }
     }
 
     // Two footfalls per stride: the head dips as each paw lands. A cosine,

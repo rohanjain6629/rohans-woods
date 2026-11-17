@@ -48,6 +48,7 @@ body {
 .stop-backdrop {
   position: absolute;
   inset: 0;
+  z-index: 1;
   background: rgba(24, 17, 10, calc(var(--hold) * 0.4));
 }
 
@@ -80,6 +81,7 @@ body {
   text-align: center;
   transform: translate(-50%, calc(-50% + (1 - var(--hold)) * 100vh)) rotate(-0.8deg);
   pointer-events: auto;
+  z-index: 3;
 }
 
 .stop-card__close {
@@ -531,4 +533,46 @@ html.reduced-motion .stop-card {
     flex-direction: column;
     align-items: center;
   }
+}
+
+/* --- Sound button --- */
+.sound-toggle {
+  position: absolute;
+  top: max(0.9rem, env(safe-area-inset-top));
+  right: max(0.9rem, env(safe-area-inset-right));
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 2px 0 rgba(58, 42, 28, 0.25),
+    0 8px 22px rgba(20, 14, 8, 0.3);
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 2; /* above an open card's backdrop, so sound can be turned on at the trailhead */
+}
+
+.sound-toggle svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+
+.sound-toggle[aria-pressed='true'] .sound-toggle__off,
+.sound-toggle[aria-pressed='false'] .sound-toggle__on {
+  display: none;
+}
+
+.sound-toggle[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.sound-toggle:focus-visible {
+  outline: 3px solid #b5651d;
+  outline-offset: 2px;
 }

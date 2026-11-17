@@ -15,6 +15,7 @@ import { createMeadowShape, createMeadowCover } from './scene/meadow.js';
 import { createTerrain, createTrailRibbon, createRidgeline } from './scene/terrain.js';
 import { createForest } from './scene/trees/scatter.js';
 import { createUndergrowth } from './scene/undergrowth.js';
+import { bearClearings, createBears } from './scene/bears.js';
 import { createFoliage, updateWind } from './scene/foliage.js';
 import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
@@ -30,6 +31,8 @@ import { createStopCard } from './ui/stopCard.js';
 import { createTrailMap } from './ui/trailMap.js';
 import { createLookoutLinks } from './ui/lookoutLinks.js';
 import { createStepper } from './ui/stepper.js';
+import { createSoundToggle } from './ui/soundToggle.js';
+import { createAmbience } from './audio/ambience.js';
 import { createScrollController } from './scroll/scrollController.js';
 import { createPaws } from './bear/paws.js';
 import { createGait } from './bear/gait.js';
@@ -74,12 +77,13 @@ const endIndex = stops.findIndex((stop) => stop.type === 'end');
 const ascent = createLookoutAscent(trail, terrain, stopLayout.spots[endIndex]);
 const route = createRoute(trail, ascent);
 const journey = stops.map((stop) => (stop.type === 'end' ? { ...stop, t: route.max } : stop));
-const world = { trail, meadow, terrain, palette, ascent, keepClear: stopLayout.keepClear };
+const world = { trail, meadow, terrain, palette, ascent, keepClear: [...stopLayout.keepClear, ...bearClearings(trail)] };
 
 const forest = createForest(world, tier);
 const stopProps = createStops(stops, world, stopLayout);
 const shafts = createLightShafts(world, sky, tier);
 const particles = createParticles(world, tier);
+const bears = createBears(world, { still: prefersReducedMotion() });
 scene.add(
   terrain.mesh,
   createTrailRibbon(trail, terrain, palette),
@@ -88,6 +92,7 @@ scene.add(
   createFoliage(world, tier),
   createMeadowCover(world, tier),
   stopProps.group,
+  bears.group,
   shafts.mesh,
   particles.group,
 );
@@ -109,7 +114,7 @@ const scroll = createScrollController(document.getElementById('scroll-spacer'));
 const easing = createStopEasing(journey, route);
 const ui = document.getElementById('ui');
 const card = createStopCard(ui, journey, {
-  onClose: closeCard,
+  onClose: () => closeCard(),
   // With reduced motion the card's button is how you move on: it fades to the next stop
   onGo: () => (reduced && openStop >= 0 && openStop < journey.length - 1 ? travelTo(journey[openStop + 1].t) : closeCard()),
   goText: (stop) => (reduced && stop.type !== 'end' ? 'Next stop' : null),
@@ -120,6 +125,8 @@ const stepper = reduced
 let nearestStop = 0;
 const map = createTrailMap(ui, journey, route, stopLayout.spots[endIndex], { onJump: (index) => travelTo(journey[index].t) });
 const links = createLookoutLinks(ui, stopProps.posters, rig.camera, { onFocus: () => (pointer.drag = 0) });
+const ambience = createAmbience();
+createSoundToggle(ui, { onChange: (on) => ambience.setOn(on) });
 const fade = document.createElement('div');
 fade.className = 'jump-fade';
 const fadeTime = reduced ? config.reducedMotion.fade : config.map.fade;
@@ -147,11 +154,13 @@ function openCard(index) {
   scroll.lock(easing.toScroll(journey[index].t)); // settle exactly on the stop
 }
 
-function closeCard() {
+// wave: the visitor closed it themselves, so the bear waves the stop goodbye
+function closeCard(wave = true) {
   if (openStop < 0) return;
   openStop = -1;
   card.close();
   scroll.unlock();
+  if (wave === true && !reduced) gait.wave();
 }
 
 function updateStopCard(stop, dt) {
@@ -173,7 +182,7 @@ function updateStopCard(stop, dt) {
 
 // Jump straight to a point on the route, without the camera sweeping there
 function jumpTo(u) {
-  closeCard();
+  closeCard(false);
   lastStop = -1; // a jump over a stop isn't running through it
   jumped = true;
   scroll.jumpTo(easing.toScroll(u));
@@ -216,7 +225,7 @@ if (reduced) scroll.freeze();
 if (debug) setupDebug();
 if (debug || import.meta.env.DEV) {
   // Hooks for scripts/screenshots.mjs
-  window.__woods = { ready: true, tier, reduced, jumpTo, config, closeCard, end: route.max, map,
+  window.__woods = { ready: true, tier, reduced, jumpTo, config, closeCard, end: route.max, map, ambience, wave: () => gait.wave(),
     // Stills are taken looking straight ahead, wherever the real mouse happens to be
     setLookAround: (on) => {
       pointer.on = on;
@@ -224,7 +233,7 @@ if (debug || import.meta.env.DEV) {
     },
     setCards: (on) => {
       cardsOn = on;
-      if (!on) closeCard();
+      if (!on) closeCard(false);
     },
     state: () => ({ progress, scroll: scroll.progress, pace: gait.pace, y: rig.camera.position.y }), holdPace: (pace, phase) => {
     gait.forcedPace = pace;
@@ -308,6 +317,8 @@ renderer.setAnimationLoop((now) => {
   scene.fog.density = lerp(density, meadowDensity, smoothstep(openStart, openEnd, progress));
 
   timeOfDay.update(progress / route.max);
+  bears.update(dt, time);
+  ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside });
   updateWind(time);
   shafts.update(time, scene.fog.density);
   particles.update(time, dt, rig.camera, renderer, speed, progress, scene.fog.density);

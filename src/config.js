@@ -51,6 +51,7 @@ export const config = {
     holdDepth: 1.3, // how far in front of the camera the holding paws sit (further = smaller)
     holdOutset: 44, // px from the card's edge out to the middle of each paw
     holdHeight: 0.8, // where on the card the wrists sit: 0 = its top edge, 1 = its bottom
+    waveTime: 1.4, // seconds: the wave the right paw gives when a stop card is closed
     restDrop: 0.6, // on a tall screen (wider view) the resting paws sink this much further, per unit of extra view
     bob: 0.05, // head dip per footfall
     sway: 0.025, // side-to-side head sway
@@ -263,6 +264,16 @@ export const config = {
     rush: 5, // extra drift past the camera at a full sprint
   },
 
+  // Ambient sound (off until the visitor turns it on). Each number is a loudness.
+  sound: {
+    volume: 0.6, // overall
+    wind: 0.2,
+    rustle: 0.05, // leaves and grass while running
+    birds: 0.045,
+    crickets: 0.012, // toward dusk
+    steps: 0.5, // footfalls
+  },
+
   post: {
     enabled: true,
     grain: 0.05,
@@ -281,6 +292,30 @@ export const config = {
     holdDamping: 5, // how briskly the card and paws rise and drop
     welcome: { width: 2.9, height: 1.5, postHeight: 2.7 },
     marker: { width: 1.0, height: 0.75, postHeight: 1.9 },
+    // The special stop (prop: 'tree' in stops.js): a bear has chased a squirrel up a pine
+    tree: {
+      scale: 0.9,
+      trunk: 0.42, // roughly the trunk's radius where the board hangs
+      boardHeight: 2.2,
+      rear: 1.12, // radians the bear is tipped up onto its hind legs
+      bearSide: 1.35, // how far to the side of the trunk it stands
+      bearScale: 0.95,
+      squirrelHeight: 4.1,
+      squirrelScale: 1.7, // bigger than life, so it reads from the trail
+      lookHeight: 2.6,
+    },
+  },
+
+  // Background bears: each walks its own loop beside the trail (u = where along
+  // the trail, offset = how far to the right of it, negative = left)
+  bears: {
+    speed: 1.1, // units per second at an amble
+    stride: 1.5, // ground covered per walk cycle
+    restRate: 0.22, // how often they stop to stand
+    roam: [
+      { u: 0.44, offset: -15, radius: 5.5, scale: 1, turn: 1, clear: true }, // in the aspen grove
+      { u: 0.965, offset: -12, radius: 4.5, scale: 1.15, turn: -1, clear: false }, // out in the meadow, left of the way to the tower
+    ],
   },
 
   // The fire lookout at the trail's end. Sizes are in the tower's own space:

@@ -7,7 +7,8 @@ export const stops = [
   { id: 'stop-1', t: 0.18, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-2', t: 0.36, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-3', t: 0.54, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
-  { id: 'stop-4', t: 0.72, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
+  // prop: 'tree' makes this checkpoint the pine a bear has chased a squirrel up
+  { id: 'stop-4', t: 0.72, type: 'checkpoint', prop: 'tree', title: 'TODO', blurb: 'TODO', links: [] },
   // The lookout's links become the posters pinned up inside the cab. A link
   // whose href is still 'TODO' shows as a poster but doesn't go anywhere yet.
   {

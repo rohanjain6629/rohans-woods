@@ -5,6 +5,7 @@ import { displace, hashPoint, paint, prepare } from '../../utils/geometry.js';
 import { getFlatMaterial } from '../textures.js';
 import { buildBoard, buildPost, createBoardTexture, createWelcomeSign, drawSignText } from './welcomeSign.js';
 import { createLookout, lookoutSpot } from './lookout.js';
+import { createTreeStop } from './treeStop.js';
 
 // A small stack of stones at the foot of a marker
 function buildCairn(palette, seed) {
@@ -131,9 +132,15 @@ export function createStops(stops, world, layout) {
       lookHeight = config.stops.welcome.postHeight * 0.6;
     } else {
       number++;
-      prop = createCheckpoint(stop, number, palette);
-      prop.add(groundShadow(0.9, palette));
-      lookHeight = config.stops.marker.postHeight * 0.7;
+      if (stop.prop === 'tree') {
+        prop = createTreeStop(stop, number, palette);
+        prop.add(groundShadow(2.4, palette));
+        lookHeight = config.stops.tree.lookHeight;
+      } else {
+        prop = createCheckpoint(stop, number, palette);
+        prop.add(groundShadow(0.9, palette));
+        lookHeight = config.stops.marker.postHeight * 0.7;
+      }
     }
 
     prop.name = stop.id;

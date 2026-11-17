@@ -57,6 +57,7 @@ const base = {
   furLight: '#75583F',
   pad: '#1C1512',
   claw: '#D9CFBB',
+  squirrel: '#A8562A',
 
   // props + UI
   wood: '#8A5A3B',
