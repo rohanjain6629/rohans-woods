@@ -6,18 +6,23 @@ const TAU = Math.PI * 2;
 const rad = THREE.MathUtils.degToRad;
 const REST_GRIP = { x: 0.4, y: -0.3 };
 
-// One leg's place in its stride. The stride is lopsided: a short stance where
-// the paw drives down and back on the ground, then a longer swing where it
-// arcs forward through the air, peaking late and dropping onto the next step.
-//   reach: 1 = fully forward, -1 = pulled back under the body. lift: 0..1 off the ground
+// One leg's place in its stride. Most of the stride is stance: the paw is
+// planted and drags back along the ground at a steady speed, pressing in
+// hardest mid-way, pulling the bear forward. Then a short, low swing whips it
+// forward to plant again.
+//   reach: 1 = planted far forward, -1 = dragged back under the body
+//   lift:  0..1 off the ground (swing only).  press: 0..1 pushing into the ground (stance only)
 function leg(phi, stance) {
   const p = (((phi % TAU) + TAU) % TAU) / TAU;
   if (p < stance) {
     const u = p / stance;
-    return { reach: lerp(Math.cos(Math.PI * u), 1 - 2 * u, 0.5), lift: 0 };
+    // Steady drag, eased only at the very ends so the plant and release don't jolt
+    const drag = lerp(1 - 2 * u, Math.cos(Math.PI * u), 0.25);
+    return { reach: drag, lift: 0, press: Math.sin(Math.PI * u) };
   }
   const u = (p - stance) / (1 - stance);
-  return { reach: -Math.cos(Math.PI * u), lift: Math.sin(Math.PI * u ** 1.9) ** 1.5 };
+  // Quick and low through the air, reaching out ahead before it plants
+  return { reach: -Math.cos(Math.PI * u), lift: Math.sin(Math.PI * u) ** 2, press: 0 };
 }
 
 // Forward-kinematics run cycle. Each paw has two joints with set angles (no
@@ -92,22 +97,24 @@ export function createGait(paws) {
     for (const { side, shoulder, wrist } of paws) {
       // A gallop: the front paws land close together, not half a stride apart
       const phi = state.phase + (side > 0 ? b.gallopOffset : 0);
-      const { reach, lift } = leg(phi, b.stance);
+      const { reach, lift, press } = leg(phi, b.stance);
       // The wrist trails the arm, so it curls at lift-off and reaches out to land
       const trailing = leg(phi - b.wristLag, b.stance).lift;
 
       // At rest the paws sit just below the frame, rising and falling with the breath
       const breath = Math.sin(time * 1.3 + side * 0.6) * b.breathe * (1 - state.activity * 0.6);
-      // Pitch follows the lift: the paw rises as it travels forward, and sinks and drives back on the ground
+      // The stride runs fore and aft along the ground, not up and down: the forearm
+      // tips forward as it reaches out ahead and drops back as it's dragged under
       const basePitch = lerp(b.restPitch, b.runPitch, state.activity);
-      const runPitch = rad(basePitch + b.swing * swing * (1.3 * lift - 0.35 + 0.25 * reach));
+      const runPitch = rad(basePitch + b.swing * swing * (0.4 * reach + 0.5 * lift - 0.3 * press));
       const pitch = lerp(runPitch, holdPitch, held);
 
       shoulder.position.set(
         // ...and paddles in a little at the top of its reach, the way bears swing their paws
         side * lerp(b.shoulder[0] - b.paddle * swing * lift, grip.x, held) + state.lag * (1 - held),
-        lerp(b.shoulder[1] + b.lift * swing * lift, holdY, held) + breath,
-        lerp(b.shoulder[2] - b.reach * swing * reach, holdZ, held),
+        lerp(b.shoulder[1] + (b.lift * lift - b.press * press) * swing, holdY, held) + breath,
+        // Reaches well out ahead, but drags back only part way, so the push stays in view
+        lerp(b.shoulder[2] - b.reach * swing * (reach > 0 ? reach : reach * b.dragBack), holdZ, held),
       );
       shoulder.rotation.set(
         pitch,
@@ -116,7 +123,8 @@ export function createGait(paws) {
       );
       // Counter the forearm so the paw stays near level, plus the trailing curl;
       // when holding, the paw tips up instead
-      wrist.rotation.x = lerp(-rad(basePitch) * 0.85 + b.flick * swing * (trailing - lift), b.holdWrist, held);
+      // On the ground the paw flattens and grips (pads pressed down and back)
+      wrist.rotation.x = lerp(-rad(basePitch) * 0.85 + b.flick * swing * (trailing - lift) - b.grip * swing * press, b.holdWrist, held);
 
       // The wave: the right paw comes up beside the view and waggles
       if (side > 0 && wave > 0) {

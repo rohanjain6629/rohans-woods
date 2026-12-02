@@ -31,17 +31,20 @@ export const config = {
   },
 
   bear: {
-    shoulder: [0.46, -0.86, -0.05], // camera space; x is mirrored for the left paw
+    shoulder: [0.48, -0.79, -0.05], // camera space; x is mirrored for the left paw
     armLength: 0.62,
     toeIn: 6, // degrees the paws angle in toward the middle
     restPitch: -4, // degrees: forearm angle at rest (paws just below the frame)
-    runPitch: 20, // ...and the middle of its swing while running
-    swing: 11, // degrees swung either side of that at a full sprint (kept small: the paws should only crest the bottom of the frame)
-    reach: 0.12, // how far the shoulder thrusts forward with each stride
-    lift: 0.06, // how far the shoulder rises as the paw swings forward
+    runPitch: 34, // ...and the middle of its swing while running
+    swing: 7, // degrees the forearm tips through the stride (small: the stride runs fore and aft along the ground, not up and down)
+    reach: 0.3, // how far the paw travels fore and aft: planted ahead, dragged back under the body
+    lift: 0.035, // how far the paw rises as it swings forward (low and quick)
+    dragBack: 0.45, // share of that travel spent behind the shoulder (the rest is reaching ahead)
+    press: 0.03, // how far it presses down into the ground mid-drag
+    grip: 0.35, // how much the paw flattens and grips while dragging
     paddle: 0.04, // how far the paw swings in toward the middle at the top of its reach
     roll: 6, // degrees the forearm rolls through the stride
-    stance: 0.4, // share of the stride the paw spends on the ground
+    stance: 0.6, // share of the stride the paw spends planted, dragging back
     gallopOffset: 0.6, // radians between the two front paws' strides (a gallop; π would be a trot)
     wristLag: 0.3, // radians the wrist trails the arm
     lagStiffness: 60, // the paws' lag behind turns: spring stiffness...

@@ -38,6 +38,7 @@ npm run preview    # serve the production build locally
 npm run screenshots -- docs/screenshots/phase3   # headed Chromium: 9 stills along the trail + fps + draw calls
 node scripts/peek.mjs out.png <u> x y z lookX lookY lookZ   # a still from a free camera (dev server running)
 node scripts/gaitprobe.mjs                       # wheel-scrolls and reports how smoothly the stride winds up
+node scripts/stride.mjs out.png                  # contact sheet of the paws through one stride (WOODS_BEAR='{...}' to try values)
 ```
 
 ## Repo structure
@@ -50,7 +51,8 @@ rohans-woods/
 ├── package.json
 ├── vite.config.js
 ├── public/
-│   ├── favicon.svg            # (later: resume.pdf)
+│   ├── favicon.svg
+│   ├── resume.pdf             # Rohan's résumé (Fall 2026), linked from the lookout's poster
 │   └── robots.txt
 ├── docs/
 │   ├── references/            # Rohan's reference images, gitignored (copyrighted, inspiration only)
@@ -189,8 +191,8 @@ The bear is two front paws in first person. Each paw is built from primitives: a
 **Implementation (forward kinematics, in `gait.js`)**
 - Each paw has a shoulder joint and an elbow/wrist joint with set angles (no IK).
 - A **gallop**, not a trot: the front paws land close together (`gallopOffset`, 0.6 rad), and the head heaves once per stride.
-- Each stride is lopsided: a short stance where the paw drives down and back (`stance`, 40%), then a longer swing arcing forward that peaks late and drops onto the next step. Pitch follows the lift, so a paw rises as it travels forward. The wrist trails the arm (`wristLag`) and the paw paddles in at the top of its reach.
-- The paws stay low, like Firewatch's hands: at a sprint they only crest the bottom of the frame at the top of each stride.
+- Each stride is mostly stance: the paw plants far out ahead, presses into the ground and **drags back** at a steady speed, pulling the bear forward (`stance` 60%, `press`, `grip`). Then a short, low swing whips it forward to plant again (`lift`). The motion runs fore and aft along the ground (`reach`, `dragBack`), not up and down; the forearm only tips a few degrees (`swing`). The wrist trails the arm (`wristLag`) and the paw paddles in at the top of its reach.
+- The paws stay in the lower part of the frame, like Firewatch's hands: in view as they plant and drag, slipping out of view only as the drag ends and they swing forward.
 - They lag behind turns on a spring (`lagStiffness`, `lagDamping`), so they feel heavy.
 - Run speed drives the pace through a critically damped spring (`paceSpring`), which sets both the stride **frequency** and the swing **amplitude**.
 - At zero speed the paws rest just below the frame with a subtle breathing sway.
@@ -256,7 +258,7 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 - [x] Extra bears in the scene (1–2 background bears running or ambling). One in the aspen grove, one in the meadow (`config.bears.roam`)
 - [x] Special stop: a bear chases something up a tree, and that tree is a checkpoint (`prop: 'tree'`, a squirrel)
 - [ ] Custom domain on Vercel
-- [ ] Résumé PDF + contact links for the lookout
+- [ ] Résumé PDF + contact links for the lookout. _Résumé and LinkedIn are in; email and GitHub are still TODO._
 
 ## Working rules for Claude Code
 
