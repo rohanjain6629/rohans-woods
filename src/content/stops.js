@@ -3,7 +3,16 @@
 // TODO placeholders stay until Rohan supplies the real text.
 
 export const stops = [
-  { id: 'trailhead', t: 0.0, type: 'welcome', title: "Welcome to Rohan's Woods", blurb: 'TODO' },
+  {
+    id: 'trailhead',
+    t: 0.0,
+    type: 'welcome',
+    title: "Welcome to Rohan's Woods",
+    blurb: 'TODO',
+    // How to get around, and a way straight to the end for visitors in a hurry
+    hint: 'Scroll to run the trail, or open the trail map to jump to any stop.',
+    skip: 'Skip to the lookout',
+  },
   { id: 'stop-1', t: 0.18, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-2', t: 0.36, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-3', t: 0.54, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },

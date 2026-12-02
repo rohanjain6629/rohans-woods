@@ -135,8 +135,9 @@ export function createAmbience() {
       nextBird = 0.5 + Math.random() * 3.2;
     }
 
-    // Two footfalls per stride
-    const foot = Math.floor(phase / Math.PI);
+    // Two footfalls per stride, close together: a gallop's front paws landing
+    const offset = config.bear.gallopOffset;
+    const foot = Math.floor(phase / (Math.PI * 2)) * 2 + Math.floor((phase + offset) / (Math.PI * 2)) - Math.floor(phase / (Math.PI * 2));
     if (foot !== lastFoot && pace > 0.06) thump(s.steps * clamp(pace * 1.4, 0.2, 1));
     lastFoot = foot;
   }

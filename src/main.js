@@ -12,6 +12,8 @@ import { palettes } from './scene/palette.js';
 import { createRenderer } from './scene/renderer.js';
 import { createSky } from './scene/sky.js';
 import { createMeadowShape, createMeadowCover } from './scene/meadow.js';
+import { createLake } from './scene/lake.js';
+import { wrapLighting } from './scene/textures.js';
 import { createTerrain, createTrailRibbon, createRidgeline } from './scene/terrain.js';
 import { createForest } from './scene/trees/scatter.js';
 import { createUndergrowth } from './scene/undergrowth.js';
@@ -42,6 +44,8 @@ const debug = params.has('debug');
 const tier = detectQuality();
 const quality = config.quality[tier];
 const palette = palettes[config.palette];
+// Before any material compiles: sunlight wraps softly round every lit surface
+wrapLighting(config.light.wrap);
 config.post.enabled &&= quality.post;
 
 // Reduced motion: no head bob, FOV kick or roll, and the run itself is
@@ -84,6 +88,7 @@ const stopProps = createStops(stops, world, stopLayout);
 const shafts = createLightShafts(world, sky, tier);
 const particles = createParticles(world, tier);
 const bears = createBears(world, { still: prefersReducedMotion() });
+const lake = createLake(world, tier);
 scene.add(
   terrain.mesh,
   createTrailRibbon(trail, terrain, palette),
@@ -91,6 +96,7 @@ scene.add(
   createUndergrowth(world, tier),
   createFoliage(world, tier),
   createMeadowCover(world, tier),
+  lake.group,
   stopProps.group,
   bears.group,
   shafts.mesh,
@@ -118,6 +124,10 @@ const card = createStopCard(ui, journey, {
   // With reduced motion the card's button is how you move on: it fades to the next stop
   onGo: () => (reduced && openStop >= 0 && openStop < journey.length - 1 ? travelTo(journey[openStop + 1].t) : closeCard()),
   goText: (stop) => (reduced && stop.type !== 'end' ? 'Next stop' : null),
+  // Without the run, "scroll" means nothing: point at the buttons instead
+  hintText: (stop) => (reduced && stop.hint ? 'Use Next stop to walk the trail, or the trail map to jump to any stop.' : null),
+  // Straight to the lookout (the résumé and links), behind the same paper fade as the map
+  onSkip: () => travelTo(journey[journey.length - 1].t),
 });
 const stepper = reduced
   ? createStepper(ui, { onStep: (direction) => travelTo(journey[clamp(nearestStop + direction, 0, journey.length - 1)].t) })
@@ -238,8 +248,15 @@ if (debug || import.meta.env.DEV) {
     state: () => ({ progress, scroll: scroll.progress, pace: gait.pace, y: rig.camera.position.y }), holdPace: (pace, phase) => {
     gait.forcedPace = pace;
     gait.forcedPhase = phase ?? null;
-  }, info: () => ({ ...renderer.info.render }) };
+  }, info: () => ({ ...renderer.info.render }),
+    // A free camera for looking at the scene from anywhere: [x, y, z, lookX, lookY, lookZ], or null
+    peek: (view) => (peek = view) };
 }
+
+let peek = null;
+const facing = new THREE.Vector3();
+let lastYaw = 0;
+let turnRate = 0;
 
 // --- The one render loop ---
 let last = performance.now();
@@ -303,12 +320,22 @@ renderer.setAnimationLoop((now) => {
     grip.y = (half - (rect.top + rect.height * config.bear.holdHeight)) * perPixel;
   }
 
-  gait.update(dt, speed, time, hold, grip);
+  gait.update(dt, speed, time, hold, grip, turnRate);
   // A tall screen sees further down: keep the resting paws just below the frame there too
   const tanHalf = (degrees) => Math.tan(THREE.MathUtils.degToRad(degrees) / 2);
   const extraView = Math.max(0, tanHalf(rig.camera.fov) / tanHalf(config.camera.fov + config.camera.fovKick) - 1);
   paws.group.position.y = -config.bear.restDrop * extraView * (1 - gait.activity) * (1 - hold);
   rig.update(progress, speed, dt, gait, look, around);
+  // How fast the view is turning, which the paws lag behind next frame
+  rig.camera.getWorldDirection(facing);
+  const viewYaw = Math.atan2(-facing.x, -facing.z);
+  const turned = Math.atan2(Math.sin(viewYaw - lastYaw), Math.cos(viewYaw - lastYaw));
+  turnRate = dt <= 0 || Math.abs(turned) > 0.5 ? 0 : clamp(turned / dt, -4, 4); // a big jump is a cut, not a turn
+  lastYaw = viewYaw;
+  if (peek) {
+    rig.camera.position.set(peek[0], peek[1], peek[2]);
+    rig.camera.lookAt(peek[3], peek[4], peek[5]);
+  }
   sky.update(rig.camera);
   ridge.update(rig.camera);
 
@@ -317,6 +344,7 @@ renderer.setAnimationLoop((now) => {
   scene.fog.density = lerp(density, meadowDensity, smoothstep(openStart, openEnd, progress));
 
   timeOfDay.update(progress / route.max);
+  lake.update(time, scene.fog.color, sky.uniforms.topColor.value);
   bears.update(dt, time);
   ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside });
   updateWind(time);
@@ -385,6 +413,10 @@ async function setupDebug() {
   if (postfx) air.add(config.post, 'enabled').name('film grain + vignette');
   air.add(config.post, 'grain', 0, 0.2, 0.005);
   air.add(config.post, 'vignette', 0, 1, 0.01);
+  air.add(config.post, 'split', 0, 0.4, 0.01).name('color grade');
+  air.add(config.post, 'contrast', 0.7, 1.2, 0.01).name('contrast');
+  air.addColor(config.post, 'shadowTint').name('shadow tint');
+  air.addColor(config.post, 'highlightTint').name('highlight tint');
   air.add(config.shafts, 'opacity', 0, 0.6, 0.01).name('light shafts');
   air.add(config.wind, 'strength', 0, 0.4, 0.005).name('wind strength');
   air.add(config.wind, 'speed', 0, 3, 0.05).name('wind speed');
@@ -410,6 +442,7 @@ async function setupDebug() {
   bear.add(config.bear, 'reach', 0, 0.4, 0.005);
   bear.add(config.bear, 'flick', 0, 1.5, 0.01);
   bear.add(config.bear, 'strideMax', 1, 5, 0.05);
+  bear.add(config.bear, 'paceSpring', 1, 12, 0.1).name('stride smoothing');
   bear.add(config.bear, 'bob', 0, 0.2, 0.005).name('head bob');
   bear.add(config.bear, 'sway', 0, 0.1, 0.005).name('head sway');
 

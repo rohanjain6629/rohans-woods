@@ -24,27 +24,38 @@ export const config = {
     rollGain: 8.5, // degrees of lean per unit of turn
     rollAhead: 6, // distance over which the turn is measured
     rollDamping: 2,
-    fovKick: 8, // degrees added at a full sprint
+    fovKick: 5, // degrees added at a full sprint
     fovDamping: 2.5,
     minHorizontalFov: 62, // on tall, narrow screens the view widens to keep at least this much across...
     maxFov: 92, // ...up to this vertical FOV
   },
 
   bear: {
-    shoulder: [0.37, -0.78, -0.12], // camera space; x is mirrored for the left paw
+    shoulder: [0.46, -0.86, -0.05], // camera space; x is mirrored for the left paw
     armLength: 0.62,
     toeIn: 6, // degrees the paws angle in toward the middle
-    restPitch: 2, // degrees: forearm angle at rest (paws just below the frame)
-    runPitch: 32, // ...and the middle of its swing while running
-    swing: 22, // degrees swung either side of that at a full sprint
+    restPitch: -4, // degrees: forearm angle at rest (paws just below the frame)
+    runPitch: 20, // ...and the middle of its swing while running
+    swing: 11, // degrees swung either side of that at a full sprint (kept small: the paws should only crest the bottom of the frame)
     reach: 0.12, // how far the shoulder thrusts forward with each stride
-    lift: 0.05,
+    lift: 0.06, // how far the shoulder rises as the paw swings forward
+    paddle: 0.04, // how far the paw swings in toward the middle at the top of its reach
+    roll: 6, // degrees the forearm rolls through the stride
+    stance: 0.4, // share of the stride the paw spends on the ground
+    gallopOffset: 0.6, // radians between the two front paws' strides (a gallop; π would be a trot)
+    wristLag: 0.3, // radians the wrist trails the arm
+    lagStiffness: 60, // the paws' lag behind turns: spring stiffness...
+    lagDamping: 0.8, // ...damping (1 = no overshoot)...
+    lagPush: 0.05, // ...how hard turning pushes them...
+    lagRoll: 1.2, // ...and how much they tilt with it
     flick: 0.55, // radians of wrist flick through the stride
-    strideMin: 1.1, // strides per second at a walk...
-    strideMax: 2.7, // ...and at a full sprint
+    strideMin: 0.9, // strides per second at a walk...
+    strideMax: 1.9, // ...and at a full sprint
     sprintSpeed: 24, // camera speed (units per second) that counts as a full sprint (the speed limit)
-    paceDamping: 2.5, // lower = the stride winds up and down more gradually
+    paceSpring: 4.5, // how quickly the stride winds up and down (a critically damped spring; lower = more gradual)
+    activityPace: 0.22, // pace at which the paws are fully in the running pose
     breathe: 0.012,
+    rim: 0.12, // strength of the warm rim light round the paws' edges
     holdPitch: 58, // degrees: forearm angle while holding up the stop card
     holdRoll: 0.45, // radians the paws turn in toward the card's edges
     holdWrist: 0.2, // radians the paws tip up at the wrist while holding
@@ -53,7 +64,7 @@ export const config = {
     holdHeight: 0.8, // where on the card the wrists sit: 0 = its top edge, 1 = its bottom
     waveTime: 1.4, // seconds: the wave the right paw gives when a stop card is closed
     restDrop: 0.6, // on a tall screen (wider view) the resting paws sink this much further, per unit of extra view
-    bob: 0.05, // head dip per footfall
+    bob: 0.03, // head dip per stride
     sway: 0.025, // side-to-side head sway
   },
 
@@ -152,6 +163,7 @@ export const config = {
   light: {
     hemiIntensity: 2.1,
     sunIntensity: 2.4,
+    wrap: 0.45, // sunlight wraps this far round the dark side: soft value ramps instead of hard terminators
   },
 
   // Forest zones along the trail, in progress (0..1)
@@ -178,6 +190,34 @@ export const config = {
     ],
   },
 
+  // The lake beside the lookout: it wraps from the right of the tower round
+  // behind it, so from the cab the tower looks out over water
+  lake: {
+    // Pools merged into one shoreline, each [right of the tower, toward the trail, radius]
+    pools: [
+      [30, 34, 17], // beside the last stretch of trail, so it shows on the way up
+      [38, 4, 22],
+      [24, -34, 27],
+      [-14, -52, 25],
+      [-38, -26, 23], // ...and round the far side: the tower stands on a point
+    ],
+    blend: 12, // how softly the pools run into each other
+    wobble: 7, // how ragged the shoreline is
+    towerClear: 12, // the water stays this far from the tower...
+    trailClear: 9, // ...and from the trail
+    depth: 2.6,
+    bank: 5, // the ground slopes down to the water over this distance
+    margin: 1.5, // trees, rocks and grass stay this far back from the water
+    cell: 2.4, // size of the water's facets
+    ripple: 0.06, // how far the facets rise and fall
+    rippleSpeed: 0.7,
+    reflect: 0.35, // how much of the sky's horizon color the water picks up
+    glint: 0.55, // strength of the sun's glints off the facets
+    shoreGrass: 0.35, // meadow grass shrinks to this height at the water's edge, to open the view
+    reeds: 1300, // high-tier count, along the shore
+    lilyPads: 70,
+  },
+
   trees: {
     corridor: 3.6, // no trunks closer than this to the trail center (true distance)
     spread: 70, // trees reach this far out from the corridor
@@ -192,8 +232,10 @@ export const config = {
       trunkMin: 0.28,
       trunkMax: 0.42,
       tiers: 4, // sometimes one more
-      crownMin: 0.3, // boughs start this far up the trunk (fraction of height)
-      crownMax: 0.42,
+      crownMin: 0.36, // boughs start this far up the trunk (fraction of height)
+      crownMax: 0.48,
+      canopyLift: 0.8, // how much the boughs' soft normals tip up toward the sky (more = brighter tops)
+      nearThin: 0.45, // share of pines kept right beside the trail, so their boughs don't roof it over
       boughRadius: 2.7,
       sunlit: 0.6, // how far bough rims move from deep green toward sage
       scaleMin: 0.75,
@@ -206,7 +248,10 @@ export const config = {
       trunkMin: 0.15,
       trunkMax: 0.21,
       marks: 10, // dark eye marks per trunk
-      blobs: 9, // canopy clusters (sometimes one more)
+      blobs: 7, // canopy clusters (sometimes one more)
+      blobSize: 1.2, // ...fewer, bigger ones read as softer masses
+      canopyLow: 0.45, // the canopy starts between these fractions of the height, tree to tree
+      canopyHigh: 0.72,
       barkGlow: 1.3,
       leafGlow: 1.55,
       canopySpread: 1.5,
@@ -278,6 +323,11 @@ export const config = {
     enabled: true,
     grain: 0.05,
     vignette: 0.32,
+    // Color grade: shadows pulled cool, highlights warmed, contrast eased a little
+    shadowTint: '#4A5A86',
+    highlightTint: '#FFD89A',
+    split: 0.09,
+    contrast: 0.93,
   },
 
   stops: {

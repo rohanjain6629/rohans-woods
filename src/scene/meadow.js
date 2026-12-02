@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { config } from '../config.js';
-import { createRng, lerp, smoothstep } from '../utils/random.js';
+import { createRng, lerp, smoothstep, valueNoise } from '../utils/random.js';
 import { buildInstances } from '../utils/geometry.js';
 import { buildFlowers, buildTuft, createBladeMaterial } from './foliage.js';
 import { scatterAlongTrail, scatterInMeadow } from './trees/scatter.js';
@@ -39,7 +39,43 @@ export function createMeadowShape(trail) {
     return m.hillHeight * smoothstep(m.hillRadius, 0, d);
   }
 
-  return { center, lookout, lookoutFacing: tangent, radiusAt, signedDist, hillAt };
+  return { center, lookout, lookoutFacing: tangent, radiusAt, signedDist, hillAt, lake: createLakeShape(trail, lookout) };
+}
+
+// The lake's shoreline: a few round pools melted together, roughened with
+// noise, and kept back from the tower and the trail.
+function createLakeShape(trail, lookout) {
+  const l = config.lake;
+  const pools = l.pools.map(([dx, dz, r]) => ({ x: lookout.x + dx, z: lookout.z + dz, r }));
+  const k = l.blend;
+
+  // Distance to the shore: negative over the water, positive on land
+  function signedDist(x, z) {
+    let d = Infinity;
+    for (const p of pools) {
+      const di = Math.hypot(x - p.x, z - p.z) - p.r;
+      // Smooth minimum, so the pools join without a crease
+      const h = Math.max(k - Math.abs(d - di), 0) / k;
+      d = Math.min(d, di) - h * h * k * 0.25;
+    }
+    d += (valueNoise(x * 0.06, z * 0.06, 41) - 0.5) * l.wobble;
+    d = Math.max(d, l.towerClear - Math.hypot(x - lookout.x, z - lookout.z));
+    if (d < l.trailClear) d = Math.max(d, l.trailClear - trail.clearance(x, z));
+    return d;
+  }
+
+  const bounds = pools.reduce(
+    (b, p) => ({
+      xMin: Math.min(b.xMin, p.x - p.r - 8),
+      xMax: Math.max(b.xMax, p.x + p.r + 8),
+      zMin: Math.min(b.zMin, p.z - p.r - 8),
+      zMax: Math.max(b.zMax, p.z + p.r + 8),
+    }),
+    { xMin: Infinity, xMax: -Infinity, zMin: Infinity, zMax: -Infinity },
+  );
+
+  // level: the water's height, set by the terrain once it knows the ground
+  return { pools, signedDist, bounds, level: 0 };
 }
 
 // What grows in the clearing: waist-high swaying grass, thickest beside the
@@ -59,7 +95,12 @@ export function createMeadowCover(world, tier) {
   const grass = [];
   const addTuft = (s, spread) => {
     // Shorter right at the trail's edge so it frames the path instead of walling it in
-    const height = f.meadowGrassHeight * lerp(0.65, 1.15, rng()) * lerp(0.45, 1, smoothstep(1.6, 3.6, s.dist));
+    const height =
+      f.meadowGrassHeight *
+      lerp(0.65, 1.15, rng()) *
+      lerp(0.45, 1, smoothstep(1.6, 3.6, s.dist)) *
+      // Low along the shore, so the water shows over it
+      lerp(config.lake.shoreGrass, 1, smoothstep(2, 16, meadow.lake.signedDist(s.x, s.z)));
     const width = lerp(1, 1.6, rng()) * spread;
     const value = lerp(0.85, 1.15, rng());
     const warmth = (rng() - 0.5) * 0.2;

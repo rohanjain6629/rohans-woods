@@ -36,6 +36,8 @@ npm run dev        # local dev server (http://localhost:5173)
 npm run build      # production build to dist/
 npm run preview    # serve the production build locally
 npm run screenshots -- docs/screenshots/phase3   # headed Chromium: 9 stills along the trail + fps + draw calls
+node scripts/peek.mjs out.png <u> x y z lookX lookY lookZ   # a still from a free camera (dev server running)
+node scripts/gaitprobe.mjs                       # wheel-scrolls and reports how smoothly the stride winds up
 ```
 
 ## Repo structure
@@ -128,13 +130,13 @@ rohans-woods/
 
 **Hard rules**
 - **All art is made in code.** Build geometry from primitives and merged/instanced meshes. No downloaded models or textures unless Rohan adds them. Never use actual Firewatch assets; they're inspiration only.
-- **Flat shading:** `MeshLambertMaterial({ flatShading: true })` or `MeshToonMaterial`. Use vertex colors for variation. The only texture maps allowed are procedural `CanvasTexture`s made in code (no image files).
+- **Low-poly shapes, soft shading:** silhouettes stay low-poly, but big masses shade softly so the scene reads painterly rather than faceted (Rohan found the all-faceted look too geometric). Rocks, logs, props and the lookout stay `MeshLambertMaterial({ flatShading: true })` (`getFlatMaterial`). Tree canopies and trunks use `getSoftMaterial` with soft normals set in their builders (`softNormals` in `utils/geometry.js`: canopies shade as one rounded mass, trunks as round). The paws are welded and smooth-shaded with a warm rim light. Sunlight wraps round the dark side of every Lambert surface (`config.light.wrap`). Use vertex colors for variation, in big soft shapes: keep per-face color jitter to a few percent. The only texture maps allowed are procedural `CanvasTexture`s made in code (no image files).
 - **Texture everywhere. The forest must never look clean or empty.** Still flat-shaded and code-generated:
   - per-vertex / per-face color noise on ground, trunks, rocks and canopies;
   - a subtle procedural grain `CanvasTexture` on ground and bark;
   - bark streaks on pines and dark eye marks on aspens;
   - instanced undergrowth off the trail: rocks, fallen logs, stumps, dead snags, ferns, shrubs, grass clumps, small wildflowers;
-  - a subtle film-grain + vignette post pass (`EffectComposer`), which `?debug` can switch off.
+  - a subtle film-grain + vignette post pass with a split-tone color grade (`EffectComposer`; shadows cool, highlights warm, `config.post`), which `?debug` can switch off.
 - **Fog does the heavy lifting:** use `FogExp2`, with the fog color matched to the sky's horizon color, so distant trees dissolve into the sky. The depth and mood come from this.
 - **No real-time shadows.** Fake grounding with dark blob-shadow decals under trees and props.
 - **Sign text:** draw it onto a `CanvasTexture` (Alfa Slab One), not `TextGeometry`.
@@ -158,7 +160,7 @@ rohans-woods/
 1. `0.00–0.30` **Trailhead pines:** welcome sign, warm light, light shafts through the canopy.
 2. `0.30–0.65` **Aspen grove:** white trunks, bright yellow-green canopy, tall grass along the trail.
 3. `0.65–0.82` **Pines thinning:** the pines return, then thin out toward the meadow.
-4. `0.82–1.00` **Meadow:** the trail crests a small rise and the view opens into a large clearing (at least about 150 units across) ringed by treeline: waist-high swaying instanced grass, wildflower patches, scattered boulders, 1–2 lone trees, a distant ridgeline beyond the far treeline, and open sky. The fog thins here so the far treeline reads. The lookout tower stands on a low hill in the meadow at the trail's end.
+4. `0.82–1.00` **Meadow:** the trail crests a small rise and the view opens into a large clearing (at least about 150 units across) ringed by treeline: waist-high swaying instanced grass, wildflower patches, scattered boulders, 1–2 lone trees, a distant ridgeline beyond the far treeline, and open sky. The fog thins here so the far treeline reads. The lookout tower stands on a low hill in the meadow at the trail's end, on a point with a lake wrapped round it (`config.lake`): water shows beside the last stretch of trail and lies on three sides of the tower, so the lookout overlooks everything. The water is the one Phong material (flat facets that ripple and glint), tinted by the sky's colors so it follows the time of day; reeds line the shore and the meadow grass is kept low there so the water reads.
 
 **Atmosphere**
 - **Light shafts:** large transparent planes or cones with additive blending and a soft vertical falloff, angled diagonally. Fade their opacity slowly so they "breathe."
@@ -184,10 +186,13 @@ rohans-woods/
 
 The bear is two front paws in first person. Each paw is built from primitives: a forearm (capsule), a paw (squashed sphere), paw pads and small cone claws. Dark brown, flat-shaded.
 
-**Starting implementation (forward kinematics, in `gait.js`)**
+**Implementation (forward kinematics, in `gait.js`)**
 - Each paw has a shoulder joint and an elbow/wrist joint with set angles (no IK).
-- The left and right paws are half a cycle apart (phase offset π).
-- Speed (from scroll velocity) controls both the cycle **frequency** and the swing **amplitude**.
+- A **gallop**, not a trot: the front paws land close together (`gallopOffset`, 0.6 rad), and the head heaves once per stride.
+- Each stride is lopsided: a short stance where the paw drives down and back (`stance`, 40%), then a longer swing arcing forward that peaks late and drops onto the next step. Pitch follows the lift, so a paw rises as it travels forward. The wrist trails the arm (`wristLag`) and the paw paddles in at the top of its reach.
+- The paws stay low, like Firewatch's hands: at a sprint they only crest the bottom of the frame at the top of each stride.
+- They lag behind turns on a spring (`lagStiffness`, `lagDamping`), so they feel heavy.
+- Run speed drives the pace through a critically damped spring (`paceSpring`), which sets both the stride **frequency** and the swing **amplitude**.
 - At zero speed the paws rest just below the frame with a subtle breathing sway.
 - **Stop pose:** the paws rise into view and "hold up" the stop card. The card is a large paper dialog that opens when the bear arrives at a stop and **locks scrolling until the visitor closes it** (the X, the card's button, or Esc), so a stop can't be scrolled past unread; a stop re-arms once the bear has run well clear of it. It slides up in sync with the paws; each frame the paws are placed on the card's on-screen edges, so they follow it at any window size. Trees and other tall scatter are kept off the stop props and out of the sightline from each stop to its prop.
 
@@ -219,6 +224,7 @@ A checkpoint can carry `prop: 'tree'` to use the special tree stop (a bear has c
 - **Budget:** fewer than about 150 draw calls. Instance everything repeated. Cap pixel ratio by tier (high 2, medium 1.5, low 1).
 - **Quality tiers** (`utils/quality.js`, detected from GPU and screen size, overridable with `?quality=low`): scale tree count, grass density, particle count and light shafts per tier. The post pass is antialiased less on medium and skipped on low. A governor in `renderer.js` steps the pixel ratio down (never back up) if most frames over a few seconds run under about 33 fps.
 - **`prefers-reduced-motion`** (or `?motion=reduced` / `?motion=full` to override): head bob, FOV kick and camera roll are off, the page doesn't scroll, and the run is replaced by a paper cross-fade from stop to stop. The stop card's button becomes "Next stop", `stepper.js` adds previous / next buttons, and the trail map still jumps anywhere. Cards fade in instead of sliding.
+- **Fast paths:** the welcome card says how to get around (scroll, or the trail map) and has a "Skip to the lookout" button for visitors who only want the résumé and links (`hint` and `skip` on the trailhead stop).
 - **Small and tall screens:** the vertical FOV widens to keep `config.camera.minHorizontalFov` across, the resting paws sink to stay below the frame, the bear stands further back in the cab so the poster wall fits, and the trail map starts folded.
 - **Loading cover:** `#loading` in `index.html` (styled inline so it paints before any script) lifts after the second rendered frame.
 - Dispose of geometries and materials you replace. No memory leaks while tweaking in dev.

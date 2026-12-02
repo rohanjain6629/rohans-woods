@@ -170,8 +170,44 @@ body {
   transform: translateY(-2px);
 }
 
+.stop-card__hint {
+  align-self: center;
+  max-width: 30rem;
+  margin: 1.4rem 0 0;
+  font-size: 0.95rem;
+  font-style: italic;
+  line-height: 1.5;
+  opacity: 0.75;
+}
+
+.stop-card__hint[hidden],
+.stop-card__skip[hidden] {
+  display: none;
+}
+
+/* A quieter way out: for visitors who only want the résumé and links */
+.stop-card__skip {
+  align-self: center;
+  margin-top: 0.9rem;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+}
+
+.stop-card__skip:hover {
+  text-decoration-thickness: 2px;
+}
+
 .stop-card__close:focus-visible,
 .stop-card__go:focus-visible,
+.stop-card__skip:focus-visible,
 .stop-card__links a:focus-visible {
   outline: 3px solid #b5651d;
   outline-offset: 3px;

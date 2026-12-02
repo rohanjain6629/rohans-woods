@@ -1,26 +1,48 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
-import { hash2, lerp } from '../utils/random.js';
+import { lerp } from '../utils/random.js';
 import { displace, hashPoint, paint, prepare } from '../utils/geometry.js';
-import { getFlatMaterial } from '../scene/textures.js';
+
+// The paws fill a big share of the screen, so unlike the rest of the woods they
+// are smooth-shaded: welded, with soft normals, and a warm rim of light round
+// their edges so they read as soft silhouettes rather than faceted rocks.
+function createPawMaterial(palette) {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const rimColor = new THREE.Color(palette.sunLight).multiplyScalar(config.bear.rim);
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.rimColor = { value: rimColor };
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        float facing = abs(dot(normal, normalize(vViewPosition)));
+        totalEmissiveRadiance += rimColor * pow(1.0 - facing, 3.0);`,
+      );
+  };
+  return material;
+}
 
 // The bear's two front paws, built from primitives and parented to the
 // camera so they stay fixed in the view. Each paw is a shoulder joint holding
 // a shaggy forearm, and a wrist joint holding the paw itself. gait.js poses
 // the joints; nothing here moves on its own.
 
+// Welded so the normals come out smooth
 function merged(parts) {
-  const geometry = mergeGeometries(parts);
+  for (const part of parts) part.deleteAttribute('uv');
+  const geometry = mergeVertices(mergeGeometries(parts), 1e-4);
   geometry.computeVertexNormals();
   return geometry;
 }
 
 // A faceted blob: the building block for the paw, toes and pads
 function blob(seed, detail, sx, sy, sz, x, y, z, color, colorB) {
-  const g = prepare(new THREE.IcosahedronGeometry(1, detail));
-  displace(g, (v) => v.multiplyScalar(lerp(0.86, 1.14, hashPoint(v, seed))));
-  paint(g, (v, c, i) => c.copy(color).lerp(colorB, hash2(Math.floor(i / 3), 1, seed)));
+  const g = prepare(new THREE.IcosahedronGeometry(1, detail + 1));
+  displace(g, (v) => v.multiplyScalar(lerp(0.93, 1.07, hashPoint(v, seed))));
+  // Lighter on top, with soft mottling (by position, so the colors blend across faces)
+  paint(g, (v, c) => c.copy(color).lerp(colorB, (v.y * 0.5 + 0.5) * 0.4 + hashPoint(v, seed + 1) * 0.2).multiplyScalar(0.82));
   return g.scale(sx, sy, sz).translate(x, y, z);
 }
 
@@ -30,16 +52,17 @@ function buildForearm(palette) {
   const fur = new THREE.Color(palette.fur);
   const furLight = new THREE.Color(palette.furLight);
   const length = config.bear.armLength;
-  const g = prepare(new THREE.CylinderGeometry(0.078, 0.13, length, 8, 4, true));
+  const g = prepare(new THREE.CylinderGeometry(0.078, 0.13, length, 12, 6, true));
   displace(g, (v) => {
-    const shag = lerp(0.9, 1.14, hashPoint(v, 3));
+    const shag = lerp(0.94, 1.08, hashPoint(v, 3));
     v.x *= shag;
     v.z *= shag;
   });
-  paint(g, (v, c, i) => c.copy(fur).lerp(furLight, hash2(Math.floor(i / 3), 2, 3) * 0.8));
+  // Darker back toward the shoulder, so the forearm fades into the frame's edge
+  const shade = fur.clone().multiplyScalar(0.55);
+  paint(g, (v, c) => c.copy(shade).lerp(furLight, ((v.y + length / 2) / length) * 0.75 + hashPoint(v, 4) * 0.15));
   g.rotateX(-Math.PI / 2).translate(0, 0, -length / 2);
-  g.computeVertexNormals();
-  return g;
+  return merged([g]);
 }
 
 // The paw, with its wrist at the origin and toes pointing along -Z:
@@ -76,7 +99,7 @@ function buildPaw(palette) {
 
 export function createPaws(palette) {
   const group = new THREE.Group();
-  const material = getFlatMaterial();
+  const material = createPawMaterial(palette);
   const forearm = buildForearm(palette);
   const pawGeometry = buildPaw(palette);
 

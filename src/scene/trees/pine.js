@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../../config.js';
 import { clamp, hash2, lerp } from '../../utils/random.js';
-import { displace, paint, prepare, scaleUv } from '../../utils/geometry.js';
+import { displace, paint, prepare, scaleUv, softNormals } from '../../utils/geometry.js';
 
 const TAU = Math.PI * 2;
 
@@ -28,7 +28,7 @@ export function buildPineGeometry(rng, palette) {
     const column = Math.round((Math.atan2(v.z, v.x) / TAU) * sides);
     const streak = hash2(column, 0, seed);
     const face = hash2(Math.floor(i / 3), 1, seed);
-    c.copy(barkDark).lerp(bark, streak * 0.7 + face * 0.3);
+    c.copy(barkDark).lerp(bark, streak * 0.85 + face * 0.08);
   });
   displace(trunk, (v) => {
     const flare = 1 + Math.max(0, 1 - v.y / 1.2) * 0.7;
@@ -36,6 +36,8 @@ export function buildPineGeometry(rng, palette) {
     v.z *= flare;
   });
   scaleUv(trunk, 3, 0.6);
+  // Round, not faceted: normals straight out from the trunk's axis
+  softNormals(trunk, (v, n) => n.set(v.x, 0.1, v.z), 0.05);
   parts.push(trunk);
 
   // --- Boughs: stacked open cones, widest at the bottom ---
@@ -63,9 +65,14 @@ export function buildPineGeometry(rng, palette) {
     paint(cone, (v, c, index) => {
       const up = clamp((v.y + tierHeight / 2) / tierHeight, 0, 1);
       const face = hash2(Math.floor(index / 3), 4, tierSeed);
-      c.copy(sunlit).lerp(deep, Math.min(1, up * 1.3)).multiplyScalar(lerp(0.82, 1.18, face));
+      c.copy(sunlit).lerp(deep, Math.min(1, up * 1.3)).multiplyScalar(lerp(0.96, 1.04, face));
     });
     scaleUv(cone, 4, 2);
+    // Each tier shades as one soft mass: normals out from the trunk and up
+    softNormals(cone, (v, n) => {
+      const out = Math.hypot(v.x, v.z) || 1;
+      n.set(v.x / out, p.canopyLift, v.z / out);
+    });
 
     cone.rotateZ((rng() - 0.5) * 0.14);
     cone.rotateY(rng() * TAU);
@@ -77,7 +84,6 @@ export function buildPineGeometry(rng, palette) {
     parts.push(cone);
   }
 
-  const geometry = mergeGeometries(parts);
-  geometry.computeVertexNormals();
-  return geometry;
+  // The parts carry their own normals
+  return mergeGeometries(parts);
 }

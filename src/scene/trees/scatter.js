@@ -3,7 +3,7 @@ import { config } from '../../config.js';
 import { createRng, lerp } from '../../utils/random.js';
 import { buildInstances } from '../../utils/geometry.js';
 import { aspenWeight, treeDensity } from '../zones.js';
-import { getFlatMaterial } from '../textures.js';
+import { getSoftMaterial } from '../textures.js';
 import { buildPineGeometry } from './pine.js';
 import { buildAspenGeometry } from './aspen.js';
 
@@ -18,6 +18,7 @@ function offer(world, x, z, u, minDist, place, avoidProps = true) {
     for (const c of world.keepClear) if (Math.hypot(x - c.x, z - c.z) < c.r) return;
   }
   if (x < terrain.xMin + 2 || x > terrain.xMax - 2 || z < terrain.zMin + 2 || z > terrain.zMax - 2) return;
+  if (world.meadow.lake.signedDist(x, z) < config.lake.margin) return; // nothing grows in the lake
   const dist = trail.clearance(x, z);
   if (dist < minDist) return; // inside the trail corridor (true distance, so bends stay clear)
   spot.x = x;
@@ -122,7 +123,9 @@ export function createForest(world, tier) {
     (s) => {
       const keep = rng() < treeDensity(s.u);
       const kind = rng() < aspenWeight(s.u) ? 'aspen' : 'pine';
-      if (keep) plant(kind, s.x, s.z, sizeOf(kind));
+      // Pines right beside the trail roof it over with their lowest boughs: keep fewer
+      const roofs = kind === 'pine' && s.dist < t.corridor + 3 && rng() > t.pine.nearThin;
+      if (keep && !roofs) plant(kind, s.x, s.z, sizeOf(kind));
     },
   );
 
@@ -139,7 +142,7 @@ export function createForest(world, tier) {
     plant(lone.kind, meadow.center.x + lone.dx, meadow.center.z + lone.dz, lone.scale);
   }
 
-  const material = getFlatMaterial();
+  const material = getSoftMaterial();
   for (const sp of Object.values(species)) {
     sp.geometries.forEach((geometry, v) => group.add(buildInstances(geometry, material, sp.lists[v])));
   }

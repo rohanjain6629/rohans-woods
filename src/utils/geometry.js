@@ -54,6 +54,34 @@ export function displace(geometry, fn) {
   return geometry;
 }
 
+const _n = new THREE.Vector3();
+const _f = new THREE.Vector3();
+
+// Soften the shading: give each vertex the normal fn(position, out) writes,
+// mixed with a share (`keep`) of its face's own normal so a hint of the facets
+// survives. Run on unshared geometry, before any transforms (they carry the
+// normals along). This is how canopies shade as one soft mass while keeping
+// their low-poly outline.
+export function softNormals(geometry, fn, keep = 0.15) {
+  geometry.computeVertexNormals(); // unshared vertices: these are the face normals
+  const position = geometry.attributes.position;
+  const normal = geometry.attributes.normal;
+  for (let i = 0; i < position.count; i++) {
+    _p.fromBufferAttribute(position, i);
+    _f.fromBufferAttribute(normal, i);
+    fn(_p, _n);
+    _n.normalize().multiplyScalar(1 - keep).addScaledVector(_f, keep).normalize();
+    normal.setXYZ(i, _n.x, _n.y, _n.z);
+  }
+  return geometry;
+}
+
+// Plain face normals, for parts that should stay crisp (merged alongside soft ones)
+export function faceNormals(geometry) {
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 // Stable 0..1 random for a point in space, so duplicated corners that sit at
 // the same position get the same value and the mesh stays welded.
 export function hashPoint(p, seed = 0) {

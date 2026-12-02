@@ -50,8 +50,8 @@ export function getGrainTexture() {
 
 let flat;
 
-// The shared material for trees, rocks and wood: flat-shaded, vertex-colored,
-// grained. Double-sided because cones and trunks are open shells.
+// The shared material for rocks, wood and props: flat-shaded, vertex-colored,
+// grained. Double-sided because many parts are open shells.
 export function getFlatMaterial() {
   flat ??= new THREE.MeshLambertMaterial({
     vertexColors: true,
@@ -60,4 +60,31 @@ export function getFlatMaterial() {
     side: THREE.DoubleSide,
   });
   return flat;
+}
+
+let soft;
+
+// The trees' material: the same, but shaded by each geometry's own normals,
+// so canopies and trunks (given soft normals in their builders) read as soft
+// masses while keeping their low-poly outlines.
+export function getSoftMaterial() {
+  soft ??= new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    map: getGrainTexture(),
+    side: THREE.DoubleSide,
+  });
+  return soft;
+}
+
+// Sunlight that wraps round the dark side of things (a "half-Lambert"), for
+// every Lambert material: soft value ramps, the way Firewatch's light falls,
+// instead of a hard edge where a surface turns away from the sun.
+export function wrapLighting(wrap) {
+  const chunk = THREE.ShaderChunk.lights_lambert_pars_fragment;
+  const hard = 'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );';
+  if (!chunk.includes(hard)) return; // a three.js update changed the chunk: plain lighting
+  THREE.ShaderChunk.lights_lambert_pars_fragment = chunk.replace(
+    hard,
+    `float dotNL = saturate( ( dot( geometryNormal, directLight.direction ) + ${wrap.toFixed(3)} ) / ${(1 + wrap).toFixed(3)} );`,
+  );
 }

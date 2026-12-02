@@ -26,6 +26,12 @@ const base = {
   trail: '#B99769',
   trailDark: '#8C6E48',
   shadow: '#0F1C12',
+  shore: '#8E7F5A', // wet mud and sand at the water's edge
+  water: '#5E9AA0',
+  waterDeep: '#2F6170',
+  reed: '#56693A',
+  reedTip: '#B3A45E',
+  lilyPad: '#4F7A3A',
 
   // trees
   pineDeep: '#17301F',

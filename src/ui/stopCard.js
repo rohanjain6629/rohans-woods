@@ -21,8 +21,9 @@ function goLabel(stop) {
 }
 
 //   onClose: the X or Esc. onGo: the card's button (defaults to closing).
-//   goText(stop): overrides what the button says.
-export function createStopCard(container, stops, { onClose, onGo = onClose, goText = goLabel }) {
+//   goText(stop): overrides what the button says. hintText(stop): overrides the stop's hint.
+//   onSkip: the "skip to the lookout" link, shown on stops that have a `skip` label.
+export function createStopCard(container, stops, { onClose, onGo = onClose, goText = goLabel, hintText = () => null, onSkip }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'stop-backdrop';
 
@@ -38,7 +39,9 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     <h2 class="stop-card__title" id="stop-card-title"></h2>
     <p class="stop-card__blurb"></p>
     <ul class="stop-card__links"></ul>
+    <p class="stop-card__hint"></p>
     <button class="stop-card__go" type="button"></button>
+    <button class="stop-card__skip" type="button"></button>
   `;
   container.append(backdrop, card);
 
@@ -49,12 +52,15 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     blurb: card.querySelector('.stop-card__blurb'),
     links: card.querySelector('.stop-card__links'),
     go: card.querySelector('.stop-card__go'),
+    hint: card.querySelector('.stop-card__hint'),
+    skip: card.querySelector('.stop-card__skip'),
   };
   let isOpen = false;
   let returnFocus = null;
 
   parts.close.addEventListener('click', onClose);
   parts.go.addEventListener('click', onGo);
+  parts.skip.addEventListener('click', () => onSkip?.());
   document.addEventListener('keydown', (event) => {
     if (isOpen && event.key === 'Escape') onClose();
   });
@@ -65,6 +71,11 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     parts.blurb.textContent = stop.blurb ?? '';
     parts.blurb.hidden = !stop.blurb;
     parts.go.textContent = goText(stop) ?? goLabel(stop);
+    const hint = hintText(stop) ?? stop.hint;
+    parts.hint.textContent = hint ?? '';
+    parts.hint.hidden = !hint;
+    parts.skip.textContent = stop.skip ?? '';
+    parts.skip.hidden = !stop.skip || !onSkip;
 
     parts.links.replaceChildren(
       ...(stop.links ?? []).map((link) => {

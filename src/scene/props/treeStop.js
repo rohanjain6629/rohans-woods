@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { config } from '../../config.js';
 import { createRng } from '../../utils/random.js';
-import { getFlatMaterial } from '../textures.js';
+import { getFlatMaterial, getSoftMaterial } from '../textures.js';
 import { buildPineGeometry } from '../trees/pine.js';
 import { createBearModel } from './bearModel.js';
 import { buildBoard, createBoardTexture, drawSignText } from './welcomeSign.js';
@@ -16,7 +16,7 @@ export function createTreeStop(stop, number, palette) {
   const group = new THREE.Group();
   const material = getFlatMaterial();
 
-  const pine = new THREE.Mesh(buildPineGeometry(createRng(config.seed, 'tree-stop'), palette), material);
+  const pine = new THREE.Mesh(buildPineGeometry(createRng(config.seed, 'tree-stop'), palette), getSoftMaterial());
   pine.scale.setScalar(t.scale);
   group.add(pine);
 

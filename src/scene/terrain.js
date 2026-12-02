@@ -24,6 +24,10 @@ export function createTerrain(trail, meadow, palette) {
   const near = { dist: 0, y: 0, u: 0 };
   let blend = 1; // how far the last shapeAt() point had left the trail's level path
 
+  const lake = meadow.lake;
+  const L = config.lake;
+  let carve = false; // off while the water's level is being found
+
   // The designed ground height (before facet jitter)
   function shapeAt(x, z) {
     const s = trail.sampleAtZ(z);
@@ -31,7 +35,16 @@ export function createTerrain(trail, meadow, palette) {
     const open = Math.min(Math.abs(x - s.x), Math.max(0, md));
     const rise = smoothstep(t.valleyStart, t.valleyEnd, open) * t.valleyRise;
     const calm = lerp(1, t.meadowHillScale, smoothstep(10, -10, md));
-    const off = s.y + hillHeight(x, z) * calm + meadow.hillAt(x, z) + rise;
+    let off = s.y + hillHeight(x, z) * calm + meadow.hillAt(x, z) + rise;
+
+    // The lake: a bank sloping down to the water, then a basin under it
+    const b = lake.bounds;
+    if (carve && x > b.xMin && x < b.xMax && z > b.zMin && z < b.zMax) {
+      const ld = lake.signedDist(x, z);
+      const brim = lake.level + 0.25;
+      if (ld < 0) off = brim - (L.depth + 0.25) * smoothstep(0, -8, ld);
+      else if (ld < L.bank) off = Math.max(lerp(brim, off, smoothstep(0, L.bank, ld)), ld < 3 ? lake.level + 0.12 : -Infinity);
+    }
 
     trail.nearest(x, z, near);
     if (near.dist === Infinity) {
@@ -40,6 +53,19 @@ export function createTerrain(trail, meadow, palette) {
     }
     blend = smoothstep(t.flatRadius, t.blendRadius, near.dist);
     return lerp(near.y, off, blend);
+  }
+
+  // The water sits just below the lowest point of its shoreline, so it never spills
+  {
+    const b = lake.bounds;
+    let low = Infinity;
+    for (let z = b.zMin; z <= b.zMax; z += 1.5) {
+      for (let x = b.xMin; x <= b.xMax; x += 1.5) {
+        if (Math.abs(lake.signedDist(x, z)) < 1) low = Math.min(low, shapeAt(x, z));
+      }
+    }
+    lake.level = low - 0.35;
+    carve = true;
   }
 
   const zMax = trail.startZ + t.marginStart;
@@ -99,6 +125,7 @@ export function createTerrain(trail, meadow, palette) {
   const meadowGrass = c(palette.meadowGrass);
   const meadowGold = c(palette.meadowGold);
   const verge = c(palette.trailDark);
+  const shore = c(palette.shore);
   const color = new THREE.Color();
   const other = new THREE.Color();
 
@@ -108,17 +135,21 @@ export function createTerrain(trail, meadow, palette) {
     const patch = valueNoise(x * 0.07, z * 0.07, 11);
 
     // Pine floor: dark green with patches of needle litter
-    color.copy(floorPine).lerp(floorPineLight, patch * 0.65 + fine * 0.35);
+    color.copy(floorPine).lerp(floorPineLight, patch * 0.82 + fine * 0.14);
     const needles = valueNoise(x * 0.13, z * 0.13, 5);
     color.lerp(litter, smoothstep(0.5, 0.85, needles) * 0.7);
 
     // Aspen grove: brighter grass
-    other.copy(floorAspen).lerp(floorAspenLight, patch * 0.6 + fine * 0.4);
+    other.copy(floorAspen).lerp(floorAspenLight, patch * 0.8 + fine * 0.16);
     color.lerp(other, aspenWeight(u));
 
     // Meadow: golden-green, in broad drifts
-    other.copy(meadowGrass).lerp(meadowGold, valueNoise(x * 0.04, z * 0.04, 23) * 0.7 + fine * 0.3);
+    other.copy(meadowGrass).lerp(meadowGold, valueNoise(x * 0.04, z * 0.04, 23) * 0.85 + fine * 0.13);
     color.lerp(other, smoothstep(12, -8, meadow.signedDist(x, z)));
+
+    // A band of wet mud and sand at the water's edge
+    const ld = lake.signedDist(x, z);
+    if (ld < 4) color.lerp(other.copy(shore).multiplyScalar(lerp(0.85, 1.1, fine)), smoothstep(4, 0.5, ld) * 0.85);
     return color;
   }
 

@@ -11,6 +11,10 @@ const GrainVignetteShader = {
     uTime: { value: 0 },
     uGrain: { value: 0 },
     uVignette: { value: 0 },
+    uShadowTint: { value: new THREE.Color() },
+    uHighlightTint: { value: new THREE.Color() },
+    uSplit: { value: 0 },
+    uContrast: { value: 1 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -24,6 +28,10 @@ const GrainVignetteShader = {
     uniform float uTime;
     uniform float uGrain;
     uniform float uVignette;
+    uniform vec3 uShadowTint;
+    uniform vec3 uHighlightTint;
+    uniform float uSplit;
+    uniform float uContrast;
     varying vec2 vUv;
 
     float hash(vec2 p) {
@@ -32,6 +40,12 @@ const GrainVignetteShader = {
 
     void main() {
       vec4 color = texture2D(tDiffuse, vUv);
+
+      // Color grade: ease the contrast, then split-tone, shadows cool and highlights warm
+      color.rgb = mix(vec3(0.5), color.rgb, uContrast);
+      float lum = dot(color.rgb, vec3(0.299, 0.587, 0.114));
+      color.rgb = mix(color.rgb, color.rgb * uShadowTint * 2.0, (1.0 - smoothstep(0.0, 0.55, lum)) * uSplit);
+      color.rgb = mix(color.rgb, color.rgb * uHighlightTint * 1.15, smoothstep(0.45, 1.0, lum) * uSplit);
 
       // Film grain, re-rolled 24 times a second like film
       float frame = floor(uTime * 24.0);
@@ -70,6 +84,10 @@ export function createPostFx(renderer, scene, camera, samples = 4) {
     grain.uniforms.uTime.value = time;
     grain.uniforms.uGrain.value = config.post.grain;
     grain.uniforms.uVignette.value = config.post.vignette;
+    grain.uniforms.uShadowTint.value.set(config.post.shadowTint);
+    grain.uniforms.uHighlightTint.value.set(config.post.highlightTint);
+    grain.uniforms.uSplit.value = config.post.split;
+    grain.uniforms.uContrast.value = config.post.contrast;
     composer.render(dt);
   }
 
