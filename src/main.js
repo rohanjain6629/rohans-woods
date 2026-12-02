@@ -30,6 +30,7 @@ import { createRoute } from './camera/route.js';
 import { createCameraRig } from './camera/cameraRig.js';
 import { createStopEasing } from './camera/stopEasing.js';
 import { createStopCard } from './ui/stopCard.js';
+import { createLogbook } from './ui/logbook.js';
 import { createTrailMap } from './ui/trailMap.js';
 import { createLookoutLinks } from './ui/lookoutLinks.js';
 import { createStepper } from './ui/stepper.js';
@@ -125,15 +126,25 @@ const card = createStopCard(ui, journey, {
   onGo: () => (reduced && openStop >= 0 && openStop < journey.length - 1 ? travelTo(journey[openStop + 1].t) : closeCard()),
   goText: (stop) => (reduced && stop.type !== 'end' ? 'Next stop' : null),
   // Without the run, "scroll" means nothing: point at the buttons instead
-  hintText: (stop) => (reduced && stop.hint ? 'Use Next stop to walk the trail, or the trail map to jump to any stop.' : null),
-  // Straight to the lookout (the résumé and links), behind the same paper fade as the map
-  onSkip: () => travelTo(journey[journey.length - 1].t),
+  hintText: (stop) => (reduced && stop.hint ? "Use Next stop to walk the trail, or open the ranger's logbook to read the whole journey at once." : null),
+  // The quick read: the whole journey on one page
+  onLogbook: () => logbook.open(),
 });
 const stepper = reduced
   ? createStepper(ui, { onStep: (direction) => travelTo(journey[clamp(nearestStop + direction, 0, journey.length - 1)].t) })
   : null;
 let nearestStop = 0;
 const map = createTrailMap(ui, journey, route, stopLayout.spots[endIndex], { onJump: (index) => travelTo(journey[index].t) });
+// The ranger's logbook holds the page still while it's open, and its stop
+// buttons run you there behind the map's paper fade
+const logbook = createLogbook(ui, journey, {
+  onGo: (index) => travelTo(journey[index].t),
+  onOpen: () => {
+    closeCard(false);
+    scroll.lock(scroll.progress);
+  },
+  onClose: () => scroll.unlock(),
+});
 const links = createLookoutLinks(ui, stopProps.posters, rig.camera, { onFocus: () => (pointer.drag = 0) });
 const ambience = createAmbience();
 createSoundToggle(ui, { onChange: (on) => ambience.setOn(on) });

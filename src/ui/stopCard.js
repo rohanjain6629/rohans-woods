@@ -22,8 +22,8 @@ function goLabel(stop) {
 
 //   onClose: the X or Esc. onGo: the card's button (defaults to closing).
 //   goText(stop): overrides what the button says. hintText(stop): overrides the stop's hint.
-//   onSkip: the "skip to the lookout" link, shown on stops that have a `skip` label.
-export function createStopCard(container, stops, { onClose, onGo = onClose, goText = goLabel, hintText = () => null, onSkip }) {
+//   onLogbook: the "read the ranger's logbook" link, shown on stops that have a `logbook` label.
+export function createStopCard(container, stops, { onClose, onGo = onClose, goText = goLabel, hintText = () => null, onLogbook }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'stop-backdrop';
 
@@ -35,13 +35,15 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
   card.inert = true;
   card.innerHTML = `
     <button class="stop-card__close" type="button" aria-label="Close">&times;</button>
+    <img class="stop-card__photo" alt="" width="96" height="96" hidden />
     <p class="stop-card__label"></p>
     <h2 class="stop-card__title" id="stop-card-title"></h2>
+    <ul class="stop-card__facts"></ul>
     <p class="stop-card__blurb"></p>
     <ul class="stop-card__links"></ul>
     <p class="stop-card__hint"></p>
     <button class="stop-card__go" type="button"></button>
-    <button class="stop-card__skip" type="button"></button>
+    <button class="stop-card__logbook" type="button"></button>
   `;
   container.append(backdrop, card);
 
@@ -53,14 +55,16 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     links: card.querySelector('.stop-card__links'),
     go: card.querySelector('.stop-card__go'),
     hint: card.querySelector('.stop-card__hint'),
-    skip: card.querySelector('.stop-card__skip'),
+    logbook: card.querySelector('.stop-card__logbook'),
+    photo: card.querySelector('.stop-card__photo'),
+    facts: card.querySelector('.stop-card__facts'),
   };
   let isOpen = false;
   let returnFocus = null;
 
   parts.close.addEventListener('click', onClose);
   parts.go.addEventListener('click', onGo);
-  parts.skip.addEventListener('click', () => onSkip?.());
+  parts.logbook.addEventListener('click', () => onLogbook?.());
   document.addEventListener('keydown', (event) => {
     if (isOpen && event.key === 'Escape') onClose();
   });
@@ -74,8 +78,22 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     const hint = hintText(stop) ?? stop.hint;
     parts.hint.textContent = hint ?? '';
     parts.hint.hidden = !hint;
-    parts.skip.textContent = stop.skip ?? '';
-    parts.skip.hidden = !stop.skip || !onSkip;
+    parts.logbook.textContent = stop.logbook ?? '';
+    parts.logbook.hidden = !stop.logbook || !onLogbook;
+    // The welcome card: a photo and who Rohan is at a glance
+    parts.photo.hidden = !stop.photo;
+    if (stop.photo) {
+      parts.photo.src = stop.photo;
+      parts.photo.alt = stop.name ?? '';
+    }
+    parts.facts.replaceChildren(
+      ...(stop.facts ?? []).map((fact) => {
+        const item = document.createElement('li');
+        item.textContent = fact;
+        return item;
+      }),
+    );
+    parts.facts.hidden = !stop.facts?.length;
 
     parts.links.replaceChildren(
       ...(stop.links ?? []).map((link) => {

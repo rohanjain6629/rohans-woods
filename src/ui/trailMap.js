@@ -15,7 +15,7 @@ function svg(tag, attrs = {}, parent) {
   return el;
 }
 
-const icons = {
+export const icons = {
   welcome: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h10v6H3zM5 9v5M11 9v5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>',
   end: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 6.5 8 2l5.5 4.5M4.5 6.5h7v3.5h-7zM5.5 10 4 15M10.5 10l1.500 5M5 12.500h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>',
 };

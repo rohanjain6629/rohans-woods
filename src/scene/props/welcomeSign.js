@@ -49,6 +49,7 @@ export function createBoardTexture(width, height, palette, seed, drawText) {
 
   draw();
   document.fonts?.load(`20px ${SIGN_FONT}`).then(draw);
+  texture.userData.redraw = draw; // for boards that wait on more than the font (a photo)
   return texture;
 }
 
@@ -112,28 +113,122 @@ export function buildBoard(texture, palette, width, height, depth) {
   return new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), [plain, plain, plain, plain, front, plain]);
 }
 
-// The trailhead sign: two posts, a wide lettered board and a little roof
-// plank. Its text is the welcome stop's title from stops.js.
+const BODY_FONT = '"Inter", system-ui, sans-serif';
+
+// Words wrapped to a width; returns the lines
+function wrap(ctx, text, width) {
+  const lines = [];
+  let line = '';
+  for (const word of String(text).split(/\s+/)) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && ctx.measureText(next).width > width) {
+      lines.push(line);
+      line = word;
+    } else line = next;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// The trailhead's notice: a sheet of paper tacked to the board with Rohan's
+// photo (a pinned print) and who he is. Its words come from the welcome stop.
+function drawNotice(ctx, w, h, stop, palette, photo) {
+  const paper = { x: w * 0.06, y: h * 0.29, w: w * 0.88, h: h * 0.64 };
+  ctx.save();
+  ctx.translate(paper.x + paper.w / 2, paper.y + paper.h / 2);
+  ctx.rotate(-0.008);
+  ctx.translate(-paper.w / 2, -paper.h / 2);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 6;
+  ctx.fillStyle = palette.paper;
+  ctx.fillRect(0, 0, paper.w, paper.h);
+  ctx.shadowColor = 'transparent';
+
+  // The photo: a print with a white border, pinned at the top
+  const pad = paper.h * 0.08;
+  const size = paper.h - pad * 2.4;
+  const px = pad;
+  const py = pad;
+  ctx.save();
+  ctx.translate(px + size / 2, py + size / 2);
+  ctx.rotate(-0.03);
+  ctx.fillStyle = '#fffaf0';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.3)';
+  ctx.shadowBlur = 10;
+  ctx.shadowOffsetY = 3;
+  const border = size * 0.05;
+  ctx.fillRect(-size / 2 - border, -size / 2 - border, size + border * 2, size + border * 2);
+  ctx.shadowColor = 'transparent';
+  if (photo?.complete && photo.naturalWidth) {
+    ctx.drawImage(photo, -size / 2, -size / 2, size, size);
+    // Warm it toward the woods' light so it sits in the scene
+    ctx.fillStyle = 'rgba(245, 220, 170, 0.12)';
+    ctx.fillRect(-size / 2, -size / 2, size, size);
+  } else {
+    ctx.fillStyle = 'rgba(58, 42, 28, 0.15)';
+    ctx.fillRect(-size / 2, -size / 2, size, size);
+  }
+  ctx.fillStyle = '#b5452a';
+  ctx.beginPath();
+  ctx.arc(0, -size / 2 - border * 0.4, size * 0.035, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Who he is
+  const tx = px + size + pad * 1.2;
+  const tw = paper.w - tx - pad;
+  let ty = pad * 1.05;
+  ctx.fillStyle = palette.ink;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  const nameSize = paper.h * 0.13;
+  ctx.font = `${nameSize}px ${SIGN_FONT}, Georgia, serif`;
+  ctx.fillText(stop.name ?? '', tx, ty);
+  ty += nameSize * 1.35;
+  const factSize = paper.h * 0.075;
+  ctx.font = `600 ${factSize}px ${BODY_FONT}`;
+  // As many facts as fit on the sheet (the logbook and welcome card show them all)
+  for (const fact of stop.facts ?? []) {
+    if (ty + wrap(ctx, fact, tw - factSize * 1.1).length * factSize * 1.25 > paper.h - pad * 0.6) break;
+    const lines = wrap(ctx, fact, tw - factSize * 1.1);
+    ctx.fillText('•', tx, ty);
+    lines.forEach((line, i) => ctx.fillText(line, tx + factSize * 0.9, ty + i * factSize * 1.25));
+    ty += lines.length * factSize * 1.25 + factSize * 0.45;
+  }
+  ctx.restore();
+}
+
+// The trailhead board: two posts and a little roof over a wide board, the
+// welcome painted across the top and a notice about Rohan tacked below it.
+// Its words and photo come from the welcome stop in stops.js.
 export function createWelcomeSign(stop, palette) {
   const s = config.stops.welcome;
   const group = new THREE.Group();
 
-  const texture = createBoardTexture(1024, Math.round((1024 * s.height) / s.width), palette, 'welcome', (ctx, w, h) => {
-    drawSignText(ctx, stop.title, palette, { x: w * 0.1, y: h * 0.14, width: w * 0.8, height: h * 0.72 });
+  const photo = stop.photo ? new Image() : null;
+  const texture = createBoardTexture(1536, Math.round((1536 * s.height) / s.width), palette, 'welcome', (ctx, w, h) => {
+    drawSignText(ctx, stop.title, palette, { x: w * 0.08, y: h * 0.07, width: w * 0.84, height: h * 0.19 }, 1);
+    drawNotice(ctx, w, h, stop, palette, photo);
   });
+  if (photo) {
+    photo.onload = () => texture.userData.redraw();
+    photo.src = stop.photo;
+  }
+  document.fonts?.load(`600 20px ${BODY_FONT}`).then(() => texture.userData.redraw());
 
   const board = buildBoard(texture, palette, s.width, s.height, 0.1);
   board.position.set(0, s.postHeight - s.height / 2 - 0.15, 0.1);
-  board.rotation.z = -0.02;
+  board.rotation.z = -0.015;
 
-  const roof = buildBoard(null, palette, s.width + 0.35, 0.09, 0.42);
+  const roof = buildBoard(null, palette, s.width + 0.45, 0.1, 0.5);
   roof.material = new THREE.MeshLambertMaterial({ color: new THREE.Color(palette.post) });
   roof.position.set(0, s.postHeight + 0.02, 0.05);
 
   for (const side of [-1, 1]) {
-    const post = buildPost(palette, s.postHeight, 0.1, 40 + side);
-    post.position.x = side * (s.width / 2 - 0.25);
-    post.rotation.z = side * -0.015;
+    const post = buildPost(palette, s.postHeight, 0.12, 40 + side);
+    post.position.x = side * (s.width / 2 - 0.2);
+    post.rotation.z = side * -0.012;
     group.add(post);
   }
   group.add(board, roof);

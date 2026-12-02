@@ -343,7 +343,7 @@ export const config = {
     lookStrength: 0.65, // how far the camera turns toward the stop's prop
     lookRelease: 6, // it lets go over this distance past the stop
     holdDamping: 5, // how briskly the card and paws rise and drop
-    welcome: { width: 2.9, height: 1.5, postHeight: 2.7 },
+    welcome: { width: 3.8, height: 2.5, postHeight: 3.3, ahead: 6.5 }, // the trailhead board: the welcome and a notice about Rohan
     marker: { width: 1.0, height: 0.75, postHeight: 1.9 },
     // The special stop (prop: 'tree' in stops.js): a bear has chased a squirrel up a pine
     tree: {

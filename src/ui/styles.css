@@ -181,12 +181,12 @@ body {
 }
 
 .stop-card__hint[hidden],
-.stop-card__skip[hidden] {
+.stop-card__logbook[hidden] {
   display: none;
 }
 
 /* A quieter way out: for visitors who only want the résumé and links */
-.stop-card__skip {
+.stop-card__logbook {
   align-self: center;
   margin-top: 0.9rem;
   padding: 0.3rem 0.5rem;
@@ -201,13 +201,13 @@ body {
   cursor: pointer;
 }
 
-.stop-card__skip:hover {
+.stop-card__logbook:hover {
   text-decoration-thickness: 2px;
 }
 
 .stop-card__close:focus-visible,
 .stop-card__go:focus-visible,
-.stop-card__skip:focus-visible,
+.stop-card__logbook:focus-visible,
 .stop-card__links a:focus-visible {
   outline: 3px solid #b5651d;
   outline-offset: 3px;
@@ -611,4 +611,297 @@ html.reduced-motion .stop-card {
 .sound-toggle:focus-visible {
   outline: 3px solid #b5651d;
   outline-offset: 2px;
+}
+
+/* --- The welcome card: photo and quick facts --- */
+.stop-card__photo {
+  align-self: center;
+  width: 6rem;
+  height: 6rem;
+  margin-bottom: 0.8rem;
+  border: 4px solid #fffaf0;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 2px 8px rgba(58, 42, 28, 0.3);
+}
+
+.stop-card__photo[hidden],
+.stop-card__facts[hidden] {
+  display: none;
+}
+
+.stop-card__facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  max-width: 38rem;
+  margin: 1rem auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stop-card__facts li {
+  padding: 0.3rem 0.7rem;
+  border: 1.5px solid rgba(58, 42, 28, 0.35);
+  border-radius: 999px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* --- The ranger's logbook --- */
+.logbook-toggle {
+  position: absolute;
+  top: max(0.9rem, env(safe-area-inset-top));
+  right: calc(max(0.9rem, env(safe-area-inset-right)) + 3.35rem);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  height: 2.75rem;
+  padding: 0 1rem 0 0.85rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sign);
+  font-size: 0.9rem;
+  letter-spacing: 0.02em;
+  box-shadow:
+    0 2px 0 rgba(58, 42, 28, 0.25),
+    0 6px 16px rgba(20, 14, 8, 0.25);
+  cursor: pointer;
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.logbook-toggle svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.logbook-toggle:focus-visible,
+.logbook__close:focus-visible,
+.logbook__go:focus-visible,
+.logbook__links a:focus-visible {
+  outline: 3px solid #b5651d;
+  outline-offset: 3px;
+}
+
+.logbook-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: rgba(24, 17, 10, 0.45);
+  pointer-events: auto;
+}
+
+.logbook {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 5;
+  width: min(40rem, 94vw);
+  max-height: 88vh;
+  padding: clamp(2rem, 5vw, 3rem) clamp(1.3rem, 5vw, 3rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background:
+    repeating-linear-gradient(transparent 0 1.95rem, rgba(58, 42, 28, 0.08) 1.95rem 2rem),
+    var(--paper);
+  border-left: 0.6rem solid #8a5a3b;
+  border-radius: 3px 6px 6px 3px;
+  box-shadow:
+    0 3px 0 rgba(58, 42, 28, 0.25),
+    0 24px 60px rgba(20, 14, 8, 0.5);
+  color: var(--ink);
+  transform: translate(-50%, -50%) rotate(0.6deg);
+  pointer-events: auto;
+}
+
+.logbook[hidden],
+.logbook-backdrop[hidden] {
+  display: none;
+}
+
+.logbook__close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.logbook__kicker,
+.logbook__label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+
+.logbook__about {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  margin: 0.9rem 0 1.6rem;
+}
+
+.logbook__photo {
+  flex: none;
+  width: 7rem;
+  height: 7rem;
+  border: 5px solid #fffaf0;
+  border-radius: 4px;
+  object-fit: cover;
+  box-shadow: 0 2px 8px rgba(58, 42, 28, 0.3);
+  transform: rotate(-2deg);
+}
+
+.logbook__name {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-sign);
+  font-size: clamp(1.6rem, 5vw, 2.1rem);
+  font-weight: 400;
+  line-height: 1.1;
+}
+
+.logbook__facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.logbook__facts li::before {
+  content: '· ';
+  font-weight: 700;
+}
+
+.logbook__heading {
+  margin: 1.4rem 0 0.6rem;
+  font-family: var(--font-sign);
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+
+.logbook__entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.logbook__entry {
+  display: grid;
+  grid-template-columns: 2.2rem 1fr auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 0;
+  border-top: 1.5px dashed rgba(58, 42, 28, 0.3);
+}
+
+.logbook__mark {
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-sign);
+  font-size: 1rem;
+}
+
+.logbook__title {
+  margin: 0.1rem 0 0.2rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.logbook__log {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.logbook__go {
+  padding: 0.5rem 0.85rem;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-sign);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.logbook__go:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.logbook__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.4rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 600;
+}
+
+.logbook__links a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+.logbook__links .is-todo {
+  opacity: 0.5;
+}
+
+@media (max-width: 560px) {
+  .logbook-toggle {
+    padding: 0;
+    width: 2.75rem;
+    justify-content: center;
+  }
+
+  .logbook-toggle__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .logbook__entry {
+    grid-template-columns: 2rem 1fr;
+  }
+
+  .logbook__go {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .logbook__about {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.logbook__mark svg {
+  width: 1.15rem;
+  height: 1.15rem;
 }

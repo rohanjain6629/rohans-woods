@@ -52,6 +52,7 @@ rohans-woods/
 ├── vite.config.js
 ├── public/
 │   ├── favicon.svg
+│   ├── rohan.jpg              # Rohan's headshot (cropped), on the trailhead board, welcome card and logbook
 │   ├── resume.pdf             # Rohan's Fall 2026 résumé without his phone number, linked from the lookout's poster
 │   └── robots.txt
 ├── docs/
@@ -83,7 +84,7 @@ rohans-woods/
     │   │   ├── aspen.js       # aspen geometry builder
     │   │   └── scatter.js     # instanced placement along the trail, keeps the trail clear
     │   └── props/
-    │       ├── welcomeSign.js
+    │       ├── welcomeSign.js     # the trailhead board: the welcome, plus a notice with Rohan's photo and facts
     │       ├── checkpoint.js  # trail-marker board used at each stop; lays out and builds every stop's prop
     │       ├── lookout.js     # fire lookout tower (stilts, stair, cab, interior) + the climb path into it
     │       ├── poster.js      # CanvasTexture posters for the lookout's links
@@ -106,6 +107,7 @@ rohans-woods/
     ├── ui/
     │   ├── stopCard.js        # paper card shown at stops (HTML overlay)
     │   ├── trailMap.js        # paper map: progress marker + a jump button per stop
+    │   ├── logbook.js         # the ranger's logbook: the whole journey on one page, a "go there" per stop, the links
     │   ├── lookoutLinks.js    # real HTML links laid over the lookout's posters
     │   ├── stepper.js         # previous / next stop buttons (reduced motion only)
     │   ├── soundToggle.js     # the sound on / off button (off by default)
@@ -131,7 +133,7 @@ rohans-woods/
 **Target look:** the Firewatch game. Stylized and low-poly, with flat colors, heavy atmospheric fog and strong color grading. Simple shapes with good color and atmosphere, not detailed models. Reference images are in `docs/references/` (local only).
 
 **Hard rules**
-- **All art is made in code.** Build geometry from primitives and merged/instanced meshes. No downloaded models or textures unless Rohan adds them. Never use actual Firewatch assets; they're inspiration only.
+- **All art is made in code.** Build geometry from primitives and merged/instanced meshes. No downloaded models or textures unless Rohan adds them. (He added his headshot, `public/rohan.jpg`, for the trailhead board and the UI.) Never use actual Firewatch assets; they're inspiration only.
 - **Low-poly shapes, soft shading:** silhouettes stay low-poly, but big masses shade softly so the scene reads painterly rather than faceted (Rohan found the all-faceted look too geometric). Rocks, logs, props and the lookout stay `MeshLambertMaterial({ flatShading: true })` (`getFlatMaterial`). Tree canopies and trunks use `getSoftMaterial` with soft normals set in their builders (`softNormals` in `utils/geometry.js`: canopies shade as one rounded mass, trunks as round). The paws are welded and smooth-shaded with a warm rim light. Sunlight wraps round the dark side of every Lambert surface (`config.light.wrap`). Use vertex colors for variation, in big soft shapes: keep per-face color jitter to a few percent. The only texture maps allowed are procedural `CanvasTexture`s made in code (no image files).
 - **Texture everywhere. The forest must never look clean or empty.** Still flat-shaded and code-generated:
   - per-vertex / per-face color noise on ground, trunks, rocks and canopies;
@@ -218,7 +220,11 @@ export const stops = [
 
 A checkpoint can carry `prop: 'tree'` to use the special tree stop (a bear has chased a squirrel up a pine, and the numbered board is nailed to the trunk) instead of the usual post and cairn. `stop-4` uses it for now.
 
-**Never invent achievement content.** Use the `TODO` placeholders until Rohan supplies real text.
+Extra fields: the welcome stop carries `name`, `photo`, `facts` (shown on the trailhead board, the welcome card and the logbook), `hint` and `logbook` (the welcome card's link to the logbook). Every other stop carries `log`, its one line in the ranger's logbook.
+
+**Never invent achievement content.** The checkpoints are drafted from Rohan's Fall 2026 résumé and Distill's own site, at his request; every fact comes from those. Anything still unknown stays `TODO`.
+
+**The ranger's logbook** (`ui/logbook.js`, the button top right) is the quick read: Rohan's photo and facts, one line per stop with a "go there" button, and the lookout's links. It holds the scroll while open. The welcome card links to it, and the trailhead board stands close to the trail so its notice can be read.
 
 ## Performance and accessibility
 

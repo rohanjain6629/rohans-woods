@@ -80,7 +80,9 @@ export function layoutStops(stops, trail, meadow) {
   const spots = stops.map((stop, i) => {
     if (stop.type === 'end') return { ...lookoutSpot(meadow), tower: true };
     // A little past the stop, off to alternating sides
-    const u = Math.min(stop.t + ahead / trail.length, 1);
+    // (the trailhead board stands closer, so its notice can be read)
+    const near = stop.type === 'welcome' ? config.stops.welcome.ahead : ahead;
+    const u = Math.min(stop.t + near / trail.length, 1);
     trail.curve.getPointAt(u, point);
     trail.curve.getTangentAt(u, tangent);
     side.crossVectors(tangent, up).normalize();
