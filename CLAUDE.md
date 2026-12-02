@@ -52,7 +52,7 @@ rohans-woods/
 ├── vite.config.js
 ├── public/
 │   ├── favicon.svg
-│   ├── resume.pdf             # Rohan's résumé (Fall 2026), linked from the lookout's poster
+│   ├── resume.pdf             # Rohan's Fall 2026 résumé without his phone number, linked from the lookout's poster
 │   └── robots.txt
 ├── docs/
 │   ├── references/            # Rohan's reference images, gitignored (copyrighted, inspiration only)

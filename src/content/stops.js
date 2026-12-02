@@ -26,7 +26,7 @@ export const stops = [
     type: 'end',
     title: 'TODO',
     links: [
-      { label: 'Résumé', href: '/resume.pdf' }, // Fall 2026 résumé
+      { label: 'Résumé', href: '/resume.pdf' }, // Fall 2026 résumé (fa2026), phone number removed
       { label: 'Email', href: 'TODO' },
       { label: 'LinkedIn', href: 'https://www.linkedin.com/in/rohanajain/' },
       { label: 'GitHub', href: 'TODO' },
