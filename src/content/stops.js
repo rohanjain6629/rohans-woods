@@ -77,7 +77,7 @@ export const stops = [
     log: 'Résumé, LinkedIn and how to reach me',
     links: [
       { label: 'Résumé', href: '/resume.pdf' }, // Fall 2026 résumé (fa2026), phone number removed
-      { label: 'Email', href: 'TODO' },
+      { label: 'Email', href: 'mailto:rohanjain@berkeley.edu' },
       { label: 'LinkedIn', href: 'https://www.linkedin.com/in/rohanajain/' },
       { label: 'GitHub', href: 'TODO' },
     ],
