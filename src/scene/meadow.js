@@ -145,7 +145,7 @@ export function createMeadowCover(world, tier) {
       const x = px + Math.cos(angle) * r;
       const z = pz + Math.sin(angle) * r;
       const size = f.meadowGrassHeight * lerp(0.75, 1.05, rng());
-      if (trail.clearance(x, z) < 1.7 || meadow.signedDist(x, z) > 0) continue;
+      if (trail.clearance(x, z) < 1.7 || meadow.signedDist(x, z) > 0 || meadow.lake.signedDist(x, z) < 1.5) continue;
       flowers.push({ x, y: terrain.heightAt(x, z), z, sx: size * 1.2, sy: size, sz: size * 1.2, ry: rng() * TAU, color });
     }
   });

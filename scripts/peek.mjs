@@ -1,7 +1,7 @@
+import { launchBrowser } from './browser.mjs';
 // Dev helper: stills from a free camera.  node scripts/peek.mjs <out.png> <u> x y z lookX lookY lookZ
-import { chromium } from 'playwright';
 const [out, u, ...v] = process.argv.slice(2);
-const browser = await chromium.launch({ headless: false, args: ['--window-size=1480,1000'] });
+const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(process.env.WOODS_URL ?? 'http://localhost:5173/?quality=high');

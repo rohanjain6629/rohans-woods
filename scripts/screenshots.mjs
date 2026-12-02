@@ -1,10 +1,10 @@
+import { launchBrowser } from './browser.mjs';
 // Takes stills along the trail and reports fps + draw calls.
 // Runs HEADED Chromium so the real GPU is used. Needs the dev server running.
 //
 //   npm run screenshots -- docs/screenshots/phase3
 //   WOODS_URL=http://localhost:4173/?debug npm run screenshots -- --check   (load only, report console errors)
 
-import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
 const args = process.argv.slice(2);
@@ -14,7 +14,7 @@ const url = process.env.WOODS_URL ?? 'http://localhost:5173/?quality=high';
 const stops = [0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.85, 0.93, 1.0];
 const SCROLL_SECONDS = 20;
 
-const browser = await chromium.launch({ headless: false, args: ['--window-size=1480,1000'] });
+const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 
 const errors = [];

@@ -1,10 +1,10 @@
+import { launchBrowser } from './browser.mjs';
 // Dev helper: scrolls with mouse-wheel ticks and records the gait every frame,
 // to measure how smoothly the run winds up, holds and winds down.
 //   node scripts/gaitprobe.mjs [out.json]
-import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 const out = process.argv[2];
-const browser = await chromium.launch({ headless: false, args: ['--window-size=1480,1000'] });
+const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(process.env.WOODS_URL ?? 'http://localhost:5173/?quality=high');

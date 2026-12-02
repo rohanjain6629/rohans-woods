@@ -1,9 +1,9 @@
+import { launchBrowser } from './browser.mjs';
 // Dev helper: one contact sheet of the paws through a whole stride (sprint pace, cards off).
 //   node scripts/stride.mjs <out.png> [t=0.08] [phases=8]
 // WOODS_BEAR='{"runPitch":30}' overrides config.bear values for a quick try.
-import { chromium } from 'playwright';
 const [out, t = '0.08', n = '8'] = process.argv.slice(2);
-const browser = await chromium.launch({ headless: false, args: ['--window-size=1480,1000'] });
+const browser = await launchBrowser();
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(process.env.WOODS_URL ?? 'http://localhost:5173/?quality=high');

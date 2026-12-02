@@ -5,7 +5,7 @@ import '@fontsource/inter/600.css';
 import './ui/styles.css';
 
 import { config } from './config.js';
-import { stops } from './content/stops.js';
+import { stops as allStops } from './content/stops.js';
 import { detectQuality, prefersReducedMotion } from './utils/quality.js';
 import { clamp, lerp, smoothstep } from './utils/random.js';
 import { palettes } from './scene/palette.js';
@@ -29,7 +29,7 @@ import { createTrail } from './camera/trailPath.js';
 import { createRoute } from './camera/route.js';
 import { createCameraRig } from './camera/cameraRig.js';
 import { createStopEasing } from './camera/stopEasing.js';
-import { createStopCard } from './ui/stopCard.js';
+import { createStopCard, isReady } from './ui/stopCard.js';
 import { createLogbook } from './ui/logbook.js';
 import { createTrailMap } from './ui/trailMap.js';
 import { createLookoutLinks } from './ui/lookoutLinks.js';
@@ -39,6 +39,10 @@ import { createAmbience } from './audio/ambience.js';
 import { createScrollController } from './scroll/scrollController.js';
 import { createPaws } from './bear/paws.js';
 import { createGait } from './bear/gait.js';
+
+// Links without a real address yet (href 'TODO') are left out everywhere:
+// visitors never see a placeholder
+const stops = allStops.map((stop) => (stop.links ? { ...stop, links: stop.links.filter(isReady) } : stop));
 
 const params = new URLSearchParams(location.search);
 const debug = params.has('debug');
@@ -148,6 +152,8 @@ const logbook = createLogbook(ui, journey, {
 const links = createLookoutLinks(ui, stopProps.posters, rig.camera, { onFocus: () => (pointer.drag = 0) });
 const ambience = createAmbience();
 createSoundToggle(ui, { onChange: (on) => ambience.setOn(on) });
+// Tab through the corner controls the way they read: the map (top left), then the logbook and sound (top right)
+ui.prepend(...['.trail-map', '.logbook-toggle', '.sound-toggle'].map((s) => ui.querySelector(s)).filter(Boolean));
 const fade = document.createElement('div');
 fade.className = 'jump-fade';
 const fadeTime = reduced ? config.reducedMotion.fade : config.map.fade;

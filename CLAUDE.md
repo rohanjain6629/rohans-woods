@@ -22,7 +22,7 @@ A personal website that is one continuous, scroll-driven **3D first-person run t
 | Scroll | GSAP + ScrollTrigger |
 | Post-processing | `EffectComposer` from `three/addons` (film grain + vignette pass, switchable in `?debug`) |
 | Dev tuning | lil-gui (dev only, shown with `?debug` in the URL) |
-| Screenshots | Playwright (dev only): `npm run screenshots -- docs/screenshots/<name>` with the dev server running |
+| Screenshots | Playwright (dev only, runs hidden on the real GPU): `npm run screenshots -- docs/screenshots/<name>` with the dev server running |
 | Fonts | `@fontsource/alfa-slab-one` (signs, card titles), `@fontsource/inter` (body text) |
 | Hosting | Vercel, auto-deployed from the GitHub repo |
 
@@ -35,7 +35,7 @@ npm install        # install dependencies
 npm run dev        # local dev server (http://localhost:5173)
 npm run build      # production build to dist/
 npm run preview    # serve the production build locally
-npm run screenshots -- docs/screenshots/phase3   # headed Chromium: 9 stills along the trail + fps + draw calls
+npm run screenshots -- docs/screenshots/phase3   # hidden Chromium on the real GPU: 9 stills along the trail + fps + draw calls (WOODS_HEADED=1 shows the window)
 node scripts/peek.mjs out.png <u> x y z lookX lookY lookZ   # a still from a free camera (dev server running)
 node scripts/gaitprobe.mjs                       # wheel-scrolls and reports how smoothly the stride winds up
 node scripts/stride.mjs out.png                  # contact sheet of the paws through one stride (WOODS_BEAR='{...}' to try values)
@@ -173,7 +173,7 @@ rohans-woods/
 - **Distant ridgeline:** two layered low-poly silhouettes that follow the camera like the sky, unfogged, fading to the horizon color at their base.
 - **Post pass:** subtle film grain and vignette. Keep it subtle; it should add tooth, not noise.
 
-**The lookout tower (ending):** a wooden tower on stilts, on a low hill in the meadow at the trail's end. A stair wraps once around the stilts; the trail's run-out leads straight to its foot. The camera climbs it at a walk, crosses the catwalk and goes in through the door, where the bear stands up (`config.lookout.eyeHeight`) facing the poster wall. The interior is warm and cluttered in the way of the reference image: windows looking out over the forest, a desk, a pennant, a cot, a stove, a lantern (the scene's one point light) and posters pinned to the walls. There is one poster per entry in the lookout stop's `links` (résumé, email, LinkedIn, GitHub); `lookoutLinks.js` lays a real `<a>` over each, so they click, tab and open like normal links. A link whose `href` is still `'TODO'` shows its poster but goes nowhere. Inside the cab the mouse nudges the view and dragging (mouse or finger) turns it all the way round. The whole tower is one merged mesh plus glass and posters.
+**The lookout tower (ending):** a wooden tower on stilts, on a low hill in the meadow at the trail's end. A stair wraps once around the stilts; the trail's run-out leads straight to its foot. The camera climbs it at a walk, crosses the catwalk and goes in through the door, where the bear stands up (`config.lookout.eyeHeight`) facing the poster wall. The interior is warm and cluttered in the way of the reference image: windows looking out over the forest, a desk, a pennant, a cot, a stove, a lantern (the scene's one point light) and posters pinned to the walls. There is one poster per entry in the lookout stop's `links` (résumé, email, LinkedIn, GitHub); `lookoutLinks.js` lays a real `<a>` over each, so they click, tab and open like normal links. A link whose `href` is still `'TODO'` gets no poster until it has one. Inside the cab the mouse nudges the view and dragging (mouse or finger) turns it all the way round. The whole tower is one merged mesh plus glass and posters.
 
 **The trail map:** a paper map pinned top-left (folded away by default on small screens). It draws the real trail top-down with its bends exaggerated, a bear marker that follows progress, and a button at every stop that jumps there behind a quick paper fade. An open stop card sits over it.
 
@@ -210,7 +210,7 @@ The bear is two front paws in first person. Each paw is built from primitives: a
 ```js
 export const stops = [
   { id: 'trailhead', t: 0.0,  type: 'welcome',    title: "Welcome to Rohan's Woods", blurb: 'TODO' },
-  { id: 'stop-1',    t: 0.18, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
+  { id: 'stop-1',    t: 0.11, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-2',    t: 0.36, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-3',    t: 0.54, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
   { id: 'stop-4',    t: 0.72, type: 'checkpoint', title: 'TODO', blurb: 'TODO', links: [] },
@@ -232,7 +232,7 @@ Extra fields: the welcome stop carries `name`, `photo`, `facts` (shown on the tr
 - **Budget:** fewer than about 150 draw calls. Instance everything repeated. Cap pixel ratio by tier (high 2, medium 1.5, low 1).
 - **Quality tiers** (`utils/quality.js`, detected from GPU and screen size, overridable with `?quality=low`): scale tree count, grass density, particle count and light shafts per tier. The post pass is antialiased less on medium and skipped on low. A governor in `renderer.js` steps the pixel ratio down (never back up) if most frames over a few seconds run under about 33 fps.
 - **`prefers-reduced-motion`** (or `?motion=reduced` / `?motion=full` to override): head bob, FOV kick and camera roll are off, the page doesn't scroll, and the run is replaced by a paper cross-fade from stop to stop. The stop card's button becomes "Next stop", `stepper.js` adds previous / next buttons, and the trail map still jumps anywhere. Cards fade in instead of sliding.
-- **Fast paths:** the welcome card says how to get around (scroll, or the trail map) and has a "Skip to the lookout" button for visitors who only want the résumé and links (`hint` and `skip` on the trailhead stop).
+- **Fast paths:** the welcome card says how to get around (`hint`), links straight to the résumé and LinkedIn (its `links`), and opens the ranger's logbook (`logbook`). Checkpoint 1 sits early (`t` 0.11) so the first achievement comes within a few seconds of scrolling. Links whose `href` is still `'TODO'` are left out everywhere until they have one.
 - **Small and tall screens:** the vertical FOV widens to keep `config.camera.minHorizontalFov` across, the resting paws sink to stay below the frame, the bear stands further back in the cab so the poster wall fits, and the trail map starts folded.
 - **Loading cover:** `#loading` in `index.html` (styled inline so it paints before any script) lifts after the second rendered frame.
 - Dispose of geometries and materials you replace. No memory leaks while tweaking in dev.
@@ -268,7 +268,7 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 
 ## Working rules for Claude Code
 
-- **Look at what you build.** After any visual change, run the dev server and check the result with `npm run screenshots` (headed Chromium, so the real GPU is used), and view the stills. Rohan judges the look, so show him before moving on.
+- **Look at what you build.** After any visual change, run the dev server and check the result with `npm run screenshots` (hidden Chromium on the real GPU via Metal, `scripts/browser.mjs`, so no window pops up in front of Rohan), and view the stills. Rohan judges the look, so show him before moving on.
 - Keep commits small and descriptive. One phase = one or more commits, then stop for review.
 - Put tunables in `config.js` and expose the important ones in the `?debug` panel.
 - Use the seeded RNG for anything random in the scene.

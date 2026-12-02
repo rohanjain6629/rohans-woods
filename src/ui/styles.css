@@ -265,6 +265,16 @@ body {
   transform: translate(-50%, 0);
 }
 
+/* On a phone the posters are small (their names are printed on them): each
+   poster's tap target reaches a little past its edges */
+@media (hover: none) {
+  .lookout-link::before {
+    content: '';
+    position: absolute;
+    inset: -0.6rem;
+  }
+}
+
 /* --- The paper trail map --- */
 .trail-map {
   position: absolute;
@@ -541,6 +551,7 @@ html.reduced-motion .stop-card {
   .trail-map__toggle svg,
   .trail-map__stop,
   .stop-card__go,
+  .stop-card__links a,
   .lookout-link__label {
     transition: none;
   }
@@ -568,6 +579,47 @@ html.reduced-motion .stop-card {
   .stop-card__links {
     flex-direction: column;
     align-items: center;
+  }
+
+  /* The welcome card fits a phone without scrolling */
+  .stop-card[data-type='welcome'] {
+    padding: 1.6rem 1.2rem 1.4rem;
+  }
+
+  .stop-card[data-type='welcome'] .stop-card__photo {
+    width: 4.2rem;
+    height: 4.2rem;
+    margin-bottom: 0.4rem;
+  }
+
+  .stop-card[data-type='welcome'] .stop-card__facts {
+    gap: 0.3rem;
+    margin-top: 0.7rem;
+  }
+
+  .stop-card[data-type='welcome'] .stop-card__facts li {
+    padding: 0.2rem 0.55rem;
+    font-size: 0.78rem;
+  }
+
+  .stop-card[data-type='welcome'] .stop-card__links {
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 1rem;
+  }
+
+  .stop-card[data-type='welcome'] .stop-card__links a {
+    min-width: 0;
+    padding: 0.5rem 0.9rem;
+  }
+
+  .stop-card[data-type='welcome'] .stop-card__hint {
+    margin-top: 0.9rem;
+    font-size: 0.85rem;
+  }
+
+  .stop-card[data-type='welcome'] .stop-card__go {
+    margin-top: 1rem;
   }
 }
 
@@ -611,6 +663,81 @@ html.reduced-motion .stop-card {
 .sound-toggle:focus-visible {
   outline: 3px solid #b5651d;
   outline-offset: 2px;
+}
+
+/* --- The welcome and the lookout: their links are buttons (the lookout's first one filled) --- */
+#ui[data-card='welcome'] .stop-backdrop {
+  background: rgba(24, 17, 10, calc(var(--hold) * 0.12));
+}
+
+.stop-card[data-type='welcome'] {
+  min-height: 0;
+  padding-top: clamp(2rem, 5vw, 3.2rem);
+  padding-bottom: clamp(2rem, 5vw, 3.2rem);
+}
+
+.stop-card[data-type='welcome'] .stop-card__title {
+  font-size: clamp(1.7rem, 5vw, 2.8rem);
+}
+
+.stop-card[data-type='welcome'] .stop-card__go {
+  margin-top: 1.4rem;
+}
+
+.stop-card[data-type='welcome'] .stop-card__links,
+.stop-card[data-type='end'] .stop-card__links {
+  gap: 0.7rem;
+  margin-top: 1.5rem;
+}
+
+.stop-card[data-type='welcome'] .stop-card__links a,
+.stop-card[data-type='end'] .stop-card__links a {
+  display: inline-block;
+  min-width: 8.5rem;
+  padding: 0.65rem 1.2rem;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  font-family: var(--font-sign);
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+  transition:
+    transform 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.stop-card[data-type='end'] .stop-card__links {
+  margin-top: 2rem;
+  font-size: 1.2rem;
+}
+
+.stop-card[data-type='end'] .stop-card__links a {
+  min-width: 10.5rem;
+  padding: 1rem 1.5rem;
+}
+
+.stop-card[data-type='end'] .stop-card__links li:first-child a,
+.stop-card[data-type='welcome'] .stop-card__links a:hover,
+.stop-card[data-type='end'] .stop-card__links a:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.stop-card[data-type='welcome'] .stop-card__links a:hover,
+.stop-card[data-type='end'] .stop-card__links a:hover {
+  transform: translateY(-2px);
+}
+
+/* Past the lookout's link buttons, "Look around" steps back to a quiet link */
+.stop-card[data-type='end'] .stop-card__go {
+  padding: 0.4rem 0.6rem;
+  background: none;
+  color: inherit;
+  font-family: var(--font-body);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
 /* --- The welcome card: photo and quick facts --- */

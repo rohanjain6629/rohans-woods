@@ -23,10 +23,15 @@ export const stops = [
     // How to get around, and the quick read for visitors in a hurry
     hint: "Scroll to run the trail, or open the ranger's logbook to read the whole journey at once.",
     logbook: "Read the ranger's logbook",
+    // The quick way out for anyone who only came for these
+    links: [
+      { label: 'Résumé', href: '/resume.pdf' },
+      { label: 'LinkedIn', href: 'https://www.linkedin.com/in/rohanajain/' },
+    ],
   },
   {
     id: 'stop-1',
-    t: 0.18,
+    t: 0.11,
     type: 'checkpoint',
     title: 'Milaana Gluten-Free Bakery',
     blurb:
@@ -68,12 +73,13 @@ export const stops = [
     links: [],
   },
   // The lookout's links become the posters pinned up inside the cab (and the
-  // logbook's links). A link whose href is still 'TODO' shows but goes nowhere.
+  // logbook's links). A link whose href is still 'TODO' is left out until it has one.
   {
     id: 'lookout',
     t: 1.0,
     type: 'end',
     title: 'Thanks for the hike',
+    hint: 'The posters on the wall are links too.',
     log: 'Résumé, LinkedIn and how to reach me',
     links: [
       { label: 'Résumé', href: '/resume.pdf' }, // Fall 2026 résumé (fa2026), phone number removed

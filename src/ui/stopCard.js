@@ -70,6 +70,8 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
   });
 
   function fill(stop) {
+    // The welcome and the lookout show their links as buttons (styles.css)
+    card.dataset.type = stop.type;
     parts.label.textContent = label(stop, stops);
     parts.title.textContent = stop.title;
     parts.blurb.textContent = stop.blurb ?? '';
@@ -119,6 +121,7 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
 
   function open(index) {
     fill(stops[index]);
+    container.dataset.card = stops[index].type;
     isOpen = true;
     card.inert = false;
     card.scrollTop = 0;

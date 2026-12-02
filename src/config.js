@@ -7,7 +7,7 @@ export const config = {
 
   scroll: {
     spacerVh: 950, // height of the scroll spacer: taller = a slower run and more scrolling between stops
-    maxSpeed: 24, // speed limit: the bear never runs faster than this (units per second), however fast the scrolling
+    maxSpeed: 32, // speed limit: the bear never runs faster than this (units per second), however fast the scrolling
     followRate: 6, // how tightly the run follows the scrollbar: higher = snappier, lower = glides over wheel steps
     velocityDamping: 2.5, // higher = run speed reacts faster
     velocityMax: 2500, // px/s of scrolling that counts as a full sprint (velocity = 1)
