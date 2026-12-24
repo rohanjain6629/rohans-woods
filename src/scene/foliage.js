@@ -266,7 +266,7 @@ function addModelCover(world, rng, group, n) {
   const bushes = [];
   scatterAlongTrail(world, rng, { count: n(c.bushes), minDist: 2.8, maxDist: 36, falloff: 1.5 }, (s) => {
     const size = lerp(c.bushSize[0], c.bushSize[1], rng());
-    bushes.push({ x: s.x, y: s.y - 0.05, z: s.z, sx: size, sy: size * lerp(0.85, 1.2, rng()), sz: size, ry: rng() * TAU, color: value(0.85, 1.1, 0.04) });
+    bushes.push({ x: s.x, y: s.y - 0.05, z: s.z, sx: size, sy: size * lerp(0.85, 1.2, rng()), sz: size, ry: rng() * TAU, color: value(0.85, 1.1, 0.04).multiplyScalar(c.bushTint) });
   });
   place(c.bushModels, bushes, { shadow: true });
 
@@ -283,6 +283,26 @@ function addModelCover(world, rng, group, n) {
   });
   place(c.tallModels, tall, { sway: true });
   place(c.dryModels, dry, { sway: true });
+
+  // Saplings: young pines (and birches in the aspen grove) at eye level
+  const pines = [];
+  const birches = [];
+  scatterAlongTrail(world, rng, { count: n(c.saplings), minDist: 3.2, maxDist: 30, falloff: 1.4 }, (s) => {
+    const birch = rng() < aspenWeight(s.u);
+    const names = birch ? config.trees.models.aspens : config.trees.models.pines;
+    const model = assets.get(names[Math.floor(rng() * names.length)]);
+    if (!model) return;
+    const height = lerp(c.saplingHeight[0], c.saplingHeight[1], rng() ** 1.4);
+    (birch ? birches : pines).push({ x: s.x, y: s.y - 0.05, z: s.z, s: height / model.size.y, ry: rng() * TAU, color: value(0.85, 1.1), name: model });
+  });
+  for (const list of [pines, birches]) {
+    const byModel = new Map();
+    for (const item of list) {
+      if (!byModel.has(item.name)) byModel.set(item.name, []);
+      byModel.get(item.name).push(item);
+    }
+    for (const [model, items] of byModel) group.add(buildChunked(woodsParts(model), items, { size: c.chunk, castShadow: world.shadows }));
+  }
 
   // Dry branches on the forest floor
   const branches = [];

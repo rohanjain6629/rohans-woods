@@ -348,6 +348,7 @@ export const config = {
     bushes: 700,
     bushModels: ['Bush', 'Bush_Flowers', 'Plant_1', 'Plant_2', 'Plant_Flowers'],
     bushSize: [0.8, 1.8],
+    bushTint: 0.68, // the bush models are a vivid lime: tone them toward the forest
     clumps: 2200, // tall and dry grass clumps along the trail's edges
     tallModels: ['Grass_Common_Tall'],
     dryModels: ['Grass_Wispy_Short'],
@@ -356,6 +357,8 @@ export const config = {
     branches: 380,
     branchModels: ['dry_branches_medium_01_a', 'dry_branches_medium_01_b', 'dry_branches_medium_01_c'],
     branchSize: [1.8, 3.2],
+    saplings: 520, // young pines and birches at eye level between the big trees
+    saplingHeight: [1.4, 4.2],
     chunk: 44, // tile size for all of the cover
   },
 
@@ -395,6 +398,21 @@ export const config = {
   wind: {
     strength: 0.09, // how far grass tips swing
     speed: 1,
+  },
+
+  // Low mist banks between the trees (scene/mist.js); high-tier count
+  mist: {
+    count: 140,
+    minDist: 5, // from the trail's center...
+    maxDist: 45, // ...out into the trees
+    width: [10, 22],
+    lift: -0.6, // banks start a little below the ground, so their lower edge melts into it
+    opacity: 0.32,
+    midday: 0.35, // share of that left at midday (thickest at dawn and dusk)
+    dawnUntil: 0.3, // share of the route that still counts as dawn...
+    duskFrom: 0.75, // ...and from where dusk sets in
+    near: 4, // banks fade out as the camera comes this close
+    far: 120,
   },
 
   shafts: {

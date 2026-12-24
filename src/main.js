@@ -22,6 +22,7 @@ import { createFoliage, updateWind } from './scene/foliage.js';
 import { createGrass } from './scene/grass.js';
 import { cullChunks, fogReach } from './scene/chunks.js';
 import { loadAssets } from './scene/assets.js';
+import { createMist } from './scene/mist.js';
 import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
 import { createPostFx } from './scene/postfx.js';
@@ -104,6 +105,7 @@ const shafts = createLightShafts(world, sky, tier);
 const particles = createParticles(world, tier);
 const bears = createBears(world, { still: prefersReducedMotion() });
 const lake = createLake(world, tier);
+const mist = createMist(world, tier);
 scene.add(
   terrain.mesh,
   createTrailRibbon(trail, terrain, palette),
@@ -117,6 +119,7 @@ scene.add(
   bears.group,
   shafts.mesh,
   particles.group,
+  mist.mesh,
 );
 
 const timeOfDay = createTimeOfDay({ scene, sky, ridge, hemiLight, sunLight, shafts, particles });
@@ -420,6 +423,7 @@ renderer.setAnimationLoop((now) => {
 
   timeOfDay.update(progress / route.max);
   if (shadows) followSun();
+  mist.update(time, scene.fog.color, progress / route.max);
   lake.update(time, scene.fog.color, sky.uniforms.topColor.value);
   bears.update(dt, time);
   ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside });

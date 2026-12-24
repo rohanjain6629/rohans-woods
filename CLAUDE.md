@@ -78,10 +78,11 @@ rohans-woods/
     │   ├── assets.js          # loads public/models/woods.glb; woodsMaterial / woodsParts for instancing it
     │   ├── chunks.js          # tiled instancing + culling past the fog's reach
     │   ├── grass.js           # the grass field: curved blades, root-to-tip ramp, patch tints, rolling gusts
-    │   ├── foliage.js         # wildflowers; model ferns, bushes, grass clumps, dry branches (code ferns/shrubs on low)
+    │   ├── foliage.js         # wildflowers; model ferns, bushes, saplings, grass clumps, dry branches (code ferns/shrubs on low)
     │   ├── postfx.js          # EffectComposer: film grain + vignette
     │   ├── lightShafts.js     # god-ray planes
     │   ├── particles.js       # drifting leaves, dust motes
+    │   ├── mist.js            # low camera-facing mist banks between the trees, thickest at dawn and dusk
     │   ├── trees/
     │   │   ├── pine.js        # pine geometry builder
     │   │   ├── aspen.js       # aspen geometry builder
@@ -169,7 +170,7 @@ rohans-woods/
 1. `0.00–0.30` **Trailhead pines:** welcome sign, warm light, light shafts through the canopy.
 2. `0.30–0.65` **Aspen grove:** white trunks, bright yellow-green canopy, tall grass along the trail.
 3. `0.65–0.82` **Pines thinning:** the pines return, then thin out toward the meadow.
-4. `0.82–1.00` **Meadow:** the trail crests a small rise and the view opens into a large clearing (at least about 150 units across) ringed by treeline: waist-high swaying instanced grass, wildflower patches, scattered boulders, 1–2 lone trees, a distant ridgeline beyond the far treeline, and open sky. The fog thins here so the far treeline reads. The lookout tower stands on a low hill in the meadow at the trail's end, on a point with a lake wrapped round it (`config.lake`): water shows beside the last stretch of trail and lies on three sides of the tower, so the lookout overlooks everything. The water is the one Phong material (flat facets that ripple and glint), tinted by the sky's colors so it follows the time of day; reeds line the shore and the meadow grass is kept low there so the water reads.
+4. `0.82–1.00` **Meadow:** the trail crests a small rise and the view opens into a large clearing (at least about 150 units across) ringed by treeline: waist-high swaying instanced grass, wildflower patches, scattered boulders, 1–2 lone trees, a distant ridgeline beyond the far treeline, and open sky. The fog thins here so the far treeline reads. The lookout tower stands on a low hill in the meadow at the trail's end, on a point with a lake wrapped round it (`config.lake`): water shows beside the last stretch of trail and lies on three sides of the tower, so the lookout overlooks everything. The water is the one Phong material (flat facets that ripple and glint), tinted by the sky's colors so it follows the time of day; reeds line the shore and the meadow grass is kept low there so the water reads. **The river** (`config.river`, in `meadow.js`'s lake shape) runs out of the lake's first pool, across the trail just before the lookout hill, and winds off into the trees on the left. The trail dips to the water there and is crossed on stepping stones (`lake.js`); the water's level is set from the crossing, just under the stones' tops, and the bank carving lifts any shore that would flood. Fish and moving water are next, from Rohan's references.
 
 **Atmosphere**
 - **Light shafts:** large transparent planes or cones with additive blending and a soft vertical falloff, angled diagonally. Fade their opacity slowly so they "breathe."
@@ -234,7 +235,7 @@ Extra fields: the welcome stop carries `name`, `photo`, `facts` (shown on the tr
 ## Performance and accessibility
 
 - **Targets:** a steady 60fps on a recent laptop and 30+fps on a mid-range phone.
-- **Budget:** about 750 draw calls on high (shadow pass included) and 400 on medium, at 60 fps on Rohan's laptop. Instance everything repeated, in tiles. Cap pixel ratio by tier (high 2, medium 1.5, low 1).
+- **Budget:** about 900 draw calls on high (shadow pass included) and 400 on medium, at 60 fps on Rohan's laptop (M5 Pro). Instance everything repeated, in tiles. Cap pixel ratio by tier (high 2, medium 1.5, low 1).
 - **Quality tiers** (`utils/quality.js`, detected from GPU and screen size, overridable with `?quality=low`): scale tree count, grass density, particle count and light shafts per tier. The post pass is antialiased less on medium and skipped on low. A governor in `renderer.js` steps the pixel ratio down (never back up) if most frames over a few seconds run under about 33 fps.
 - **`prefers-reduced-motion`** (or `?motion=reduced` / `?motion=full` to override): head bob, FOV kick and camera roll are off, the page doesn't scroll, and the run is replaced by a paper cross-fade from stop to stop. The stop card's button becomes "Next stop", `stepper.js` adds previous / next buttons, and the trail map still jumps anywhere. Cards fade in instead of sliding.
 - **Fast paths:** the welcome card says how to get around (`hint`), links straight to the résumé and LinkedIn (its `links`), and opens the ranger's logbook (`logbook`). Checkpoint 1 sits early (`t` 0.11) so the first achievement comes within a few seconds of scrolling. Links whose `href` is still `'TODO'` are left out everywhere until they have one.
@@ -255,6 +256,7 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 - [x] **Phase 6: Ending and navigation.** Lookout tower on the meadow hill (exterior, then interior with links) and the paper trail map nav.
 - [ ] **Phase 7: Polish and ship.** Quality tiers, mobile pass, reduced motion, loading screen, Lighthouse check, production deploy. _(All built except the production deploy. Lighthouse on the production build, desktop preset, headless: accessibility 100, best practices 100, SEO 91 before `robots.txt` was added, performance 77 with software rendering.)_
 - [x] **Phase 8: Time of day.** The day passes along the route, dawn to dusk (the first backlog item, promoted when Rohan asked for the next phase).
+- [x] **Redesign (December 2026, `~/.claude/plans/concurrent-tumbling-rainbow-of-777ba89f-c372-4608-a823-51e5f958965d.md`):** gas-pedal movement; CC0 model pack; grass field and photo ground; model forest with high-tier shadows; saplings and mist; the river crossing and a shorter run up to the lookout. Next: fish and moving water.
 - [x] **Phase 9: Life in the woods.** Background bears, the tree checkpoint, the goodbye wave and ambient sound (backlog items, done when Rohan asked to finish the project).
 
 ## Later backlog (don't start these unless Rohan asks)
