@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Asset contact sheet (dev only)</title>
+    <style>
+      html, body { margin: 0; background: #e9dfc6; font: 600 13px/1.25 Inter, system-ui, sans-serif; color: #3a2a1c; }
+      canvas { position: fixed; inset: 0; }
+      #labels { position: fixed; inset: 0; pointer-events: none; }
+      .label { position: absolute; padding: 6px 8px; }
+      .label b { display: block; font-size: 15px; }
+      .label span { font-weight: 400; opacity: 0.8; }
+      .label.now b { color: #a0461c; }
+      h1 { position: fixed; top: 0; left: 0; right: 0; margin: 0; padding: 10px 14px; font-size: 18px; background: #f5ead0; border-bottom: 1px solid #c9b993; z-index: 1; }
+    </style>
+  </head>
+  <body>
+    <h1 id="title"></h1>
+    <canvas id="c"></canvas>
+    <div id="labels"></div>
+    <script type="module">
+      // Dev-only: renders candidate models in the woods' light, in a labeled grid.
+      //   http://localhost:5173/scripts/contact-sheet.html?group=trees
+      import * as THREE from 'three';
+      import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+      import { palettes } from '/src/scene/palette.js';
+      import { buildPineGeometry } from '/src/scene/trees/pine.js';
+      import { buildAspenGeometry } from '/src/scene/trees/aspen.js';
+      import { getSoftMaterial, getFlatMaterial, wrapLighting } from '/src/scene/textures.js';
+      import { createRng } from '/src/utils/random.js';
+      import { config } from '/src/config.js';
+      import { loadAssets } from '/src/scene/assets.js';
+
+      wrapLighting(config.light.wrap);
+      const C = '/docs/references/candidates/';
+      const ph = (id) => `${C}ph-${id}/${id}_1k.gltf`;
+      const palette = palettes.goldenMorning;
+      const now = (name, build, material) => ({ name, now: true, build: () => new THREE.Mesh(build(createRng(config.seed, name), palette), material()) });
+
+      const groups = {
+        trees: {
+          title: 'Trees and saplings: today (orange) vs. candidates',
+          cols: 5,
+          items: [
+            now('Today: pine', buildPineGeometry, getSoftMaterial),
+            now('Today: aspen', buildAspenGeometry, getSoftMaterial),
+            { name: 'Q pine A', url: C + 'q-pine-a.glb' },
+            { name: 'Q pine B', url: C + 'q-pine-b.glb' },
+            { name: 'Q pine C', url: C + 'q-pine-c.glb' },
+            { name: 'Q pine D', url: C + 'q-pine-d.glb' },
+            { name: 'Q pine E', url: C + 'q-pine-e.glb' },
+            { name: 'Q birch trees', url: C + 'q-birch-trees.glb' },
+            { name: 'Q tree A', url: C + 'q-tree-a.glb' },
+            { name: 'Q tree B', url: C + 'q-tree-b.glb' },
+            { name: 'Q autumn tree', url: C + 'q-autumn-tree.glb' },
+            { name: 'Q dead tree', url: C + 'q-dead-tree.glb' },
+            { name: 'PH pine sapling (real)', url: ph('pine_sapling_small') },
+            { name: 'PH dead trunk (real)', url: ph('dead_tree_trunk') },
+            { name: 'PH stump (real)', url: ph('tree_stump_01') },
+          ],
+        },
+        under: {
+          title: 'Undergrowth: bushes, ferns, grass',
+          cols: 5,
+          items: [
+            { name: 'Q bush', url: C + 'q-bush.glb' },
+            { name: 'Q bushes', url: C + 'q-bushes.glb' },
+            { name: 'Q flower bushes', url: C + 'q-flower-bushes.glb' },
+            { name: 'Q plant big', url: C + 'q-plant-big.glb' },
+            { name: 'Q small plant', url: C + 'q-small-plant.glb' },
+            { name: 'Q grass wispy', url: C + 'q-grass-wispy.glb' },
+            { name: 'Q tall grass', url: C + 'q-tall-grass.glb' },
+            { name: 'Q grass', url: C + 'q-grass.glb' },
+            { name: 'Q mushroom', url: C + 'q-mushroom.glb' },
+            { name: 'PH fern (real)', url: ph('fern_02') },
+            { name: 'PH shrub 3 (real)', url: ph('shrub_03') },
+            { name: 'PH shrub 4 (real)', url: ph('shrub_04') },
+            { name: 'PH moss (real)', url: ph('moss_01') },
+            { name: 'PH dry branches (real)', url: ph('dry_branches_medium_01') },
+          ],
+        },
+        rocks: {
+          title: 'Rocks and wood',
+          cols: 5,
+          items: [
+            { name: 'Q rock A', url: C + 'q-rock-a.glb' },
+            { name: 'Q rock B', url: C + 'q-rock-b.glb' },
+            { name: 'Q rock C', url: C + 'q-rock-c.glb' },
+            { name: 'Q rock medium', url: C + 'q-rock-medium.glb' },
+            { name: 'Q rock large', url: C + 'q-rock-large.glb' },
+            { name: 'Q rock moss', url: C + 'q-rock-moss.glb' },
+            { name: 'Q wood log', url: C + 'q-wood-log.glb' },
+            { name: 'Q wood', url: C + 'q-wood.glb' },
+            { name: 'PH mossy rocks 1 (real)', url: ph('rock_moss_set_01') },
+            { name: 'PH mossy rocks 2 (real)', url: ph('rock_moss_set_02') },
+            { name: 'PH boulder (real)', url: ph('boulder_01') },
+          ],
+        },
+      };
+
+      // ?group=pack: every model in the packed public/models/woods.glb, loaded the way the site loads it
+      const assets = await loadAssets();
+      groups.pack = {
+        title: `The packed woods.glb: ${assets.size} models, as the site will load them`,
+        cols: 7,
+        items: [...assets].map(([name, model]) => ({
+          name,
+          build: () => {
+            const g = new THREE.Group();
+            for (const part of model.parts) g.add(new THREE.Mesh(part.geometry, part.material));
+            return g;
+          },
+        })),
+      };
+      const group = groups[new URLSearchParams(location.search).get('group') ?? 'trees'];
+      document.getElementById('title').textContent = group.title;
+
+      const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+      renderer.setPixelRatio(1);
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setScissorTest(true);
+      const W = innerWidth;
+      const H = innerHeight - 44;
+      const rows = Math.ceil(group.items.length / group.cols);
+      const tw = W / group.cols;
+      const th = H / rows;
+
+      const loader = new GLTFLoader();
+      const tiles = [];
+      for (const [i, item] of group.items.entries()) {
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(palette.horizon);
+        scene.add(new THREE.HemisphereLight(palette.hemiSky, palette.hemiGround, config.light.hemiIntensity));
+        const sun = new THREE.DirectionalLight(palette.sunLight, config.light.sunIntensity);
+        sun.position.set(-4, 6, 5);
+        scene.add(sun);
+        const ground = new THREE.Mesh(new THREE.CircleGeometry(60, 48).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: palette.floorPine }));
+        scene.add(ground);
+
+        let object;
+        let triangles = 0;
+        let bytes = '';
+        try {
+          if (item.build) object = item.build();
+          else object = (await loader.loadAsync(item.url)).scene;
+        } catch (e) {
+          object = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ color: 'red' }));
+          bytes = 'failed to load';
+        }
+        object.traverse((o) => {
+          if (o.isMesh) {
+            const g = o.geometry;
+            triangles += (g.index ? g.index.count : g.attributes.position.count) / 3;
+          }
+        });
+        const box = new THREE.Box3().setFromObject(object);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        object.position.x -= center.x;
+        object.position.z -= center.z;
+        object.position.y -= box.min.y;
+        scene.add(object);
+
+        // Frame it: eye a little above, looking slightly down, like the bear sees things
+        const camera = new THREE.PerspectiveCamera(35, tw / th, 0.01, 500);
+        const reach = Math.max(size.y, size.x * (th / tw), size.z * 0.8);
+        const d = reach / (2 * Math.tan(THREE.MathUtils.degToRad(17.5))) * 1.25;
+        camera.position.set(d * 0.45, size.y * 0.55 + d * 0.12, d);
+        camera.lookAt(0, size.y * 0.48, 0);
+        scene.fog = new THREE.Fog(palette.horizon, d * 1.5, d * 6);
+
+        const x = (i % group.cols) * tw;
+        const y = Math.floor(i / group.cols) * th;
+        tiles.push({ scene, camera, x, y });
+
+        const label = document.createElement('div');
+        label.className = 'label' + (item.now ? ' now' : '');
+        label.style.left = `${x}px`;
+        label.style.top = `${44 + y}px`;
+        label.innerHTML = `<b>${item.name}</b><span>${Math.round(triangles).toLocaleString()} triangles · ${size.y.toFixed(1)} tall ${bytes}</span>`;
+        document.getElementById('labels').append(label);
+      }
+
+      for (const t of tiles) {
+        renderer.setViewport(t.x, innerHeight - 44 - t.y - th, tw, th);
+        renderer.setScissor(t.x + 1, innerHeight - 44 - t.y - th + 1, tw - 2, th - 2);
+        renderer.render(t.scene, t.camera);
+      }
+      window.__sheetReady = true;
+    </script>
+  </body>
+</html>
