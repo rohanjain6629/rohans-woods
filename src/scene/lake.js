@@ -27,13 +27,18 @@ export function createLake(world, tier) {
   const nz = Math.ceil((zMax - zMin) / l.cell);
   const dx = (xMax - xMin) / nx;
   const dz = (zMax - zMin) / nz;
-  const index = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
+  // One sheet of water per waterfall step: the lake and upper river, each pool
+  // between lips, and the lower river, each at its own level
+  const falls = lake.falls;
+  const steps = config.waterfall.steps;
+  const index = new Int32Array((nx + 1) * (nz + 1) * (steps + 1)).fill(-1);
   const verts = [];
   const flow = [];
   const river = { s: 0, t: 0, w: 0, dx: 0, dz: 0 };
+  const center = { s: 0, t: 0, w: 0, dx: 0, dz: 0 };
 
-  const vertex = (ix, iz) => {
-    const key = iz * (nx + 1) + ix;
+  const vertex = (ix, iz, k) => {
+    const key = (iz * (nx + 1) + ix) * (steps + 1) + k;
     if (index[key] >= 0) return index[key];
     // Jittered off the grid so the facets aren't all the same shape
     const edge = ix === 0 || iz === 0 || ix === nx || iz === nz;
@@ -43,7 +48,7 @@ export function createLake(world, tier) {
     // Its flow: where it sits along and across the river, how riverish, and the shore distance
     lake.river.coords(x, z, river);
     index[key] = verts.length / 3;
-    verts.push(x, lake.level, z);
+    verts.push(x, falls.levelOf(k), z);
     flow.push(river.s, river.t, river.w, d);
     return index[key];
   };
@@ -54,10 +59,11 @@ export function createLake(world, tier) {
       const cx = xMin + (ix + 0.5) * dx;
       const cz = zMin + (iz + 0.5) * dz;
       if (lake.signedDist(cx, cz) > 2.2) continue;
-      const a = vertex(ix, iz);
-      const b = vertex(ix + 1, iz);
-      const c = vertex(ix, iz + 1);
-      const d = vertex(ix + 1, iz + 1);
+      const k = falls.step(lake.river.coords(cx, cz, center).s);
+      const a = vertex(ix, iz, k);
+      const b = vertex(ix + 1, iz, k);
+      const c = vertex(ix, iz + 1, k);
+      const d = vertex(ix + 1, iz + 1, k);
       indices.push(a, c, b, b, c, d);
     }
   }
@@ -97,11 +103,12 @@ export function createLake(world, tier) {
     // In clumps, with bare stretches of shore between them
     if (valueNoise(x * 0.09, z * 0.09, 19) < 0.42) continue;
     if (world.trail.clearance(x, z) < 4) continue;
+    if (falls.inside(x, z, 0.5)) continue; // no reeds on the falls themselves
     const size = lerp(1.3, 2.3, rng());
     const value = lerp(0.85, 1.15, rng());
     reeds.push({
       x,
-      y: Math.max(terrain.heightAt(x, z), lake.level) - 0.15,
+      y: Math.max(terrain.heightAt(x, z), falls.levelAt(x, z)) - 0.15,
       z,
       sx: lerp(0.9, 1.5, rng()),
       sy: size,
@@ -133,9 +140,10 @@ export function createLake(world, tier) {
       const x = patch.x + Math.cos(angle) * r;
       const z = patch.z + Math.sin(angle) * r;
       if (lake.signedDist(x, z) > -1.5) continue;
+      if (falls.step(lake.river.coords(x, z, center).s) > 0) continue; // lily pads stay on the still lake, not below the falls
       const s = lerp(0.6, 1.4, rng());
       const value = lerp(0.8, 1.2, rng());
-      pads.push({ x, y: lake.level + l.ripple + 0.04, z, s, ry: rng() * TAU, color: padColor.clone().multiplyScalar(value) });
+      pads.push({ x, y: lake.level + 0.08, z, s, ry: rng() * TAU, color: padColor.clone().multiplyScalar(value) });
     }
   }
   group.add(buildInstances(pad, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), pads));

@@ -437,7 +437,7 @@ renderer.setAnimationLoop((now) => {
   if (shadows) followSun();
   mist.update(time, scene.fog.color, progress / route.max);
   lake.update(dt, scene.fog.color, sunLight.color);
-  waterfall.update(dt, scene.fog.color, lake.material.userData.uniforms);
+  waterfall.update(dt, scene.fog.color);
   salmon.update(dt, time, rig.camera);
   bears.update(dt, time);
   ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside });

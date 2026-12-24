@@ -70,57 +70,70 @@ function buildSalmonGeometry() {
 }
 
 export function createSalmonRun(world) {
-  const { meadow, palette } = world;
+  const { meadow, palette, terrain } = world;
   const lake = meadow.lake;
   const river = lake.river;
   const falls = lake.falls;
   const s = config.salmon;
   const f = config.waterfall;
+  const steps = f.steps;
   const rng = createRng(config.seed, 'salmon');
   const group = new THREE.Group();
+  const shadows = Boolean(world.shadows);
 
-  const total = s.swimmers + f.steps + 1; // swimmers, one leaper per lip, one in the bear's jaws
+  const total = s.swimmers + steps + 1; // swimmers, one leaper per lip, one in the bear's jaws
   const mesh = new THREE.InstancedMesh(buildSalmonGeometry(), getFlatMaterial(), total);
   mesh.frustumCulled = false;
-  mesh.castShadow = Boolean(world.shadows);
+  mesh.castShadow = shadows;
   group.add(mesh);
   const dummy = new THREE.Object3D();
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  const length = river.length;
+  const last = falls.lips[steps - 1];
+  const lower = falls.levelOf(steps);
+  // Facing upstream at river distance sv (a model faces -Z, so turn -Z to point up the river)
+  const upstreamYaw = (sv) => {
+    const c = falls.at(sv);
+    return Math.atan2(c.dx, c.dz);
+  };
 
-  // --- Swimmers: up the river from the lake to the foot of the falls ---
-  // river.curve runs from the lake (0) to the source (1): upstream is +t
+  // --- Swimmers: up the lower river, from the trees to the foot of the falls ---
+  // s grows downstream, so swimming upstream is s going down
+  const footS = last + 1.2;
+  const endS = length - 2;
   const swimmers = Array.from({ length: s.swimmers }, () => ({
-    t: rng(),
+    s: lerp(footS, endS, rng()),
     lane: (rng() - 0.5) * 2,
     speed: lerp(0.8, 1.3, rng()),
     phase: rng() * TAU,
     size: lerp(0.8, 1.05, rng()),
   }));
-  const length = river.curve.getLength();
-  const p = new THREE.Vector3();
-  const tangent = new THREE.Vector3();
 
   // --- Leapers: one per lip, on its own timer ---
   const leapers = falls.lips.map((lip, k) => ({ k, lip, t: -rng() * 3, dur: s.leapTime, success: true }));
 
-  // --- The bear, standing in the river at the foot of the falls, facing them ---
-  const bear = createBearModel(palette);
-  const bearK = 0; // it fishes the lowest fall
-  const spot = falls.at(falls.lips[0] - s.bearBack, s.bearSide);
-  bear.group.position.set(spot.x, lake.level - 0.5, spot.z);
-  bear.group.rotation.y = Math.atan2(-falls.up.x, -falls.up.z) - 0.25; // facing upstream, angled toward the leaping fish
-  bear.group.scale.setScalar(s.bearScale);
-  bear.group.traverse((o) => o.isMesh && (o.castShadow = Boolean(world.shadows)));
-  group.add(bear.group);
+  // --- The bears: 2–3 fishing the foot of the falls, after Rohan's references ---
+  const bears = s.bears.map((b) => {
+    const bear = createBearModel(palette);
+    const sv = last + b.downstream;
+    const c = falls.at(sv, b.across);
+    const ground = b.onBank ? terrain.heightAt(c.x, c.z) - 0.05 : lower - b.wade;
+    bear.group.position.set(c.x, ground, c.z);
+    // Facing upstream at the falls, or (on the bank) turned toward the water
+    bear.group.rotation.y = upstreamYaw(sv) + b.turn;
+    bear.group.scale.setScalar(s.bearScale * b.scale);
+    bear.group.traverse((o) => o.isMesh && (o.castShadow = shadows));
+    group.add(bear.group);
+    return { ...b, bear, lunge: 0, phase: rng() * TAU };
+  });
+  const fisher = bears[0]; // the one lunging at the leapers on the lowest fall
   const mouth = new THREE.Vector3(0, 1.0, -1.05); // in the bear's own space
-  let lunge = 0;
   let holding = 0; // seconds left holding a caught fish
-
-  const level = (k) => (k < 0 ? lake.level : falls.poolLevel(k));
+  const bearK = steps - 1;
 
   function update(dt, time, camera) {
     // Only worth animating when the falls are anywhere near the view
-    if (camera && camera.position.distanceTo(bear.group.position) > s.awake) {
+    if (camera && camera.position.distanceTo(fisher.bear.group.position) > s.awake) {
       group.visible = false;
       return;
     }
@@ -128,27 +141,24 @@ export function createSalmonRun(world) {
     let i = 0;
 
     for (const fish of swimmers) {
-      fish.t += (fish.speed * s.swimSpeed * dt) / length;
-      // Restart at the lake once it reaches the falls (the leapers take over there)
-      if (fish.t > 0.985) {
-        fish.t = 0.05 + rng() * 0.1;
+      fish.s -= fish.speed * s.swimSpeed * dt;
+      // Back to the trees once it reaches the falls (the leapers take over there)
+      if (fish.s < footS) {
+        fish.s = endS - rng() * 6;
         fish.lane = (rng() - 0.5) * 2;
       }
-      river.curve.getPointAt(fish.t, p);
-      river.curve.getTangentAt(fish.t, tangent);
+      const c = falls.at(fish.s);
       const wiggle = Math.sin(time * 6 * fish.speed + fish.phase);
-      const sideX = -tangent.z;
-      const sideZ = tangent.x;
-      const lane = fish.lane * (config.river.width * 0.28) + wiggle * 0.08;
-      dummy.position.set(p.x + sideX * lane, lake.level - 0.07 + Math.sin(time * 2 + fish.phase) * 0.03, p.z + sideZ * lane);
-      // Head upstream (+tangent); the body sways as it swims
-      dummy.rotation.set(0, Math.atan2(-tangent.x, -tangent.z) + wiggle * 0.25, Math.sin(time * 3 + fish.phase) * 0.12);
+      const lane = fish.lane * (config.river.width * 0.26) + wiggle * 0.08;
+      dummy.position.set(c.x - c.dz * lane, lower - 0.07 + Math.sin(time * 2 + fish.phase) * 0.03, c.z + c.dx * lane);
+      // Head upstream; the body sways as it swims
+      dummy.rotation.set(0, Math.atan2(c.dx, c.dz) + wiggle * 0.25, Math.sin(time * 3 + fish.phase) * 0.12);
       dummy.scale.setScalar(s.size * fish.size);
       dummy.updateMatrix();
       mesh.setMatrixAt(i++, dummy.matrix);
     }
 
-    // Leaps: from the pool below a lip, in an arc, over it (or back, falling short)
+    // Leaps: from the pool below a lip, in an arc up over it (or back, falling short)
     for (const leap of leapers) {
       leap.t += dt;
       if (leap.t > leap.dur) {
@@ -163,27 +173,23 @@ export function createSalmonRun(world) {
         continue;
       }
       const u = leap.t / leap.dur;
-      const fromAlong = leap.lip - 1.4;
-      const toAlong = leap.success ? leap.lip + 0.8 : leap.lip - 0.4;
-      const y0 = level(leap.k - 1);
-      const y1 = leap.success ? level(leap.k) : y0;
-      const along = lerp(fromAlong, toAlong, u);
-      const peak = f.drop + s.leapHeight;
-      const arc = peak - (y1 - y0) * 0.5;
+      const fromS = leap.lip + 1.4; // below the lip
+      const toS = leap.success ? leap.lip - 0.8 : leap.lip + 0.4;
+      const y0 = falls.levelOf(leap.k + 1);
+      const y1 = leap.success ? falls.levelOf(leap.k) : y0;
+      const arc = f.drop + s.leapHeight - (y1 - y0) * 0.5;
       const y = lerp(y0, y1, u) + 4 * u * (1 - u) * arc - 0.05;
-      const at = falls.at(along, leap.across ?? 0);
+      const c = falls.at(lerp(fromS, toS, u), leap.across ?? 0);
       // Pointing along its flight: nose up on the way up, down on the way down (the arc's slope)
-      const pitch = Math.atan2(y1 - y0 + 4 * arc * (1 - 2 * u), toAlong - fromAlong);
-      dummy.position.set(at.x, y, at.z);
-      dummy.rotation.set(0, Math.atan2(-falls.up.x, -falls.up.z), 0, 'YXZ');
-      dummy.rotation.x = pitch;
-      dummy.rotation.z = Math.sin(leap.t * 30) * 0.3;
+      const pitch = Math.atan2(y1 - y0 + 4 * arc * (1 - 2 * u), fromS - toS);
+      dummy.position.set(c.x, y, c.z);
+      dummy.rotation.set(pitch, upstreamYaw(leap.lip), Math.sin(leap.t * 30) * 0.3, 'YXZ');
       dummy.scale.setScalar(s.size * 1.05);
       dummy.updateMatrix();
       mesh.setMatrixAt(i++, dummy.matrix);
-      // The bear lunges at the fish leaping its lip, and sometimes catches it
+      // The bear at the foot lunges at the fish leaping its fall, and sometimes catches it
       if (leap.k === bearK) {
-        if (u > 0.25 && u < 0.7) lunge = Math.min(1, lunge + dt * 5);
+        if (u > 0.25 && u < 0.7) fisher.lunge = Math.min(1, fisher.lunge + dt * 5);
         if (leap.caught && u > 0.55) {
           leap.caughtNow = true;
           holding = s.holdTime;
@@ -191,18 +197,20 @@ export function createSalmonRun(world) {
       }
     }
 
-    // The bear: leaning in to watch, lunging, and holding its catch
-    lunge = Math.max(0, lunge - dt * 2.2);
+    // The bears: watching the water, the fisher lunging and holding its catch
     holding = Math.max(0, holding - dt);
-    const watch = 0.12 + Math.sin(time * 0.7) * 0.04;
-    bear.torso.rotation.x = -(watch + lunge * 0.35) + (holding > 0 ? 0.25 : 0);
-    bear.torso.position.y = holding > 0 ? 0.05 : 0;
-    bear.pose(0, 0);
+    for (const b of bears) {
+      b.lunge = Math.max(0, b.lunge - dt * 2.2);
+      const watch = b.lean + Math.sin(time * 0.7 + b.phase) * 0.04;
+      const proud = b === fisher && holding > 0;
+      b.bear.torso.rotation.x = -(watch + b.lunge * 0.35) + (proud ? 0.25 : 0);
+      b.bear.torso.position.y = proud ? 0.05 : 0;
+      b.bear.pose(0, 0);
+    }
     if (holding > 0) {
-      bear.torso.updateMatrixWorld(true);
-      const held = mouth.clone().applyMatrix4(bear.torso.matrixWorld);
-      dummy.position.copy(held);
-      dummy.rotation.set(0, bear.group.rotation.y + Math.PI / 2, Math.sin(time * 18) * 0.35 * (holding / s.holdTime));
+      fisher.bear.torso.updateMatrixWorld(true);
+      dummy.position.copy(mouth).applyMatrix4(fisher.bear.torso.matrixWorld);
+      dummy.rotation.set(0, fisher.bear.group.rotation.y + Math.PI / 2, Math.sin(time * 18) * 0.35 * (holding / s.holdTime));
       dummy.scale.setScalar(s.size);
       dummy.updateMatrix();
       mesh.setMatrixAt(i++, dummy.matrix);

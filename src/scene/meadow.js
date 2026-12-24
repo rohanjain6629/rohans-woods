@@ -148,14 +148,14 @@ function createRiver(trail, pool) {
     return Math.min(REACH, best + (valueNoise(x * 0.2, z * 0.2, 43) - 0.5) * r.wobble);
   }
 
-  // Downstream runs from the source (the last sample, at the falls) into the
-  // lake (the first): `s` is metres from the source.
+  // Downstream runs out of the lake (the first sample), across the trail, over
+  // the falls and off into the trees (the last): `s` is metres from the lake.
   const cum = new Float32Array(n + 1);
   for (let i = 0; i < n; i++) cum[i + 1] = cum[i] + samples[i].distanceTo(samples[i + 1]);
   const length = cum[n];
 
   // River coordinates at (x, z), for the water's flow: s (metres downstream
-  // from the source), t (signed metres across), w (1 in the channel, 0 out in
+  // from the lake), t (signed metres across), w (1 in the channel, 0 out in
   // the lake or off the river), and dx, dz (the downstream direction).
   function coords(x, z, out) {
     out.s = 0;
@@ -179,75 +179,57 @@ function createRiver(trail, pool) {
       if (d >= best) continue;
       best = d;
       const len = Math.sqrt(len2);
-      out.s = length - (cum[i] + len * f);
+      out.s = cum[i] + len * f;
       out.t = (px * ez - pz * ex) / len; // positive on one bank, negative on the other
-      out.dx = -ex / len;
-      out.dz = -ez / len;
+      out.dx = ex / len;
+      out.dz = ez / len;
       // Full flow in the channel; it eases off where the river widens into the lake
       out.w = (1 - smoothstep(lerp(half[i], half[i + 1], f), lerp(half[i], half[i + 1], f) + 6, d)) * (1 - smoothstep(length - 14, length + 4, out.s));
     }
     return out;
   }
 
-  const source = samples[n];
-  return { dist, coords, length, source, sourceDir: samples[n - 3].clone().sub(source).normalize(), bounds, u, cross, along, side, curve };
+  // How far downstream the trail crossing is
+  const crossS = coords(cross.x, cross.z, {}).s;
+  return { dist, coords, length, crossS, bounds, u, cross, along, side, curve };
 }
 
-// The waterfall's layout at the river's source: stepped pools running up a
-// rocky rise, each spilling over a lip into the one below. The terrain asks
-// rise() for the hill and channel() for the stepped bed; waterfall.js builds
-// the water, rocks and spray from steps.
+// The waterfall's layout: just downstream of the trail crossing the river
+// tips over config.waterfall.steps lips, each dropping `drop`, and runs on as
+// a lower river into the trees. Everything is in river coordinates (s, metres
+// downstream from the lake), so the falls follow the river's line:
+//   step(s):   0 above the first lip, k after the k-th, steps below the last
+//   levelOf(k): the water's height at that step (reads lake.level when called)
+//   levelAt(x, z): the water's height at a point beside or in the river
 function createFalls(river, lake) {
   const f = config.waterfall;
-  const src = river.source;
-  const down = river.sourceDir; // downstream, out of the falls
-  const up = { x: -down.x, z: -down.z };
-  const side = { x: -up.z, z: up.x };
-  const lips = Array.from({ length: f.steps }, (_, k) => f.start + k * f.run); // distances upstream
-  const top = lips[f.steps - 1] + f.run; // where the highest pool ends
-
-  const local = (x, z) => {
-    const dx = x - src.x;
-    const dz = z - src.z;
-    return { along: dx * up.x + dz * up.z, across: dx * side.x + dz * side.z };
-  };
-  // Which pool a point upstream of the source is in: -1 = the river itself
-  const poolAt = (along) => {
-    let k = -1;
-    for (let i = 0; i < lips.length; i++) if (along >= lips[i]) k = i;
+  const lips = Array.from({ length: f.steps }, (_, k) => river.crossS + f.start + k * f.run);
+  const step = (s) => {
+    let k = 0;
+    for (const lip of lips) if (s >= lip) k++;
     return k;
   };
-  const poolLevel = (k) => lake.level + (k + 1) * f.drop;
+  const levelOf = (k) => lake.level - k * f.drop;
+  const c = { s: 0, t: 0, w: 0, dx: 0, dz: 0 };
+  const levelAt = (x, z) => levelOf(step(river.coords(x, z, c).s));
 
-  // The hill, as extra height: rising upstream of the source, tapering at its sides and far end
-  function rise(x, z) {
-    const { along, across } = local(x, z);
-    const length = smoothstep(-3, f.hillLength * 0.55, along) * (1 - smoothstep(f.hillLength, f.hillLength + 12, along));
-    const width = 1 - smoothstep(f.hillWidth * 0.35, f.hillWidth, Math.abs(across));
-    return f.hill * length * width;
+  // A point on the river s metres downstream, `across` metres to its left/right, and the flow there
+  const p = new THREE.Vector3();
+  const tangent = new THREE.Vector3();
+  function at(sv, across = 0) {
+    const u = Math.min(1, Math.max(0, sv / river.length));
+    river.curve.getPointAt(u, p);
+    river.curve.getTangentAt(u, tangent);
+    return { x: p.x - tangent.z * across, z: p.z + tangent.x * across, dx: tangent.x, dz: tangent.z };
   }
 
-  // The stepped bed: inside the channel, the ground just under each pool's
-  // water (null outside the channel); beside it, banks a little above
-  function channel(x, z) {
-    const { along, across } = local(x, z);
-    if (along < lips[0] - 0.5 || along > top + 1) return null;
-    const k = poolAt(along);
-    if (k < 0) return null;
-    const a = Math.abs(across);
-    if (a < f.channel) return poolLevel(k) - 0.35;
-    if (a < f.channel + 2.5) return { bank: poolLevel(k) + 0.5 * smoothstep(f.channel, f.channel + 2.5, a) + 0.1 };
-    return null;
-  }
-
-  // Keep grass and plants out of the channel and off the lips
+  // Keep grass and plants off the falls and the rocks round them
   function inside(x, z, margin = 0) {
-    const { along, across } = local(x, z);
-    return along > lips[0] - 1.5 - margin && along < top + 1 + margin && Math.abs(across) < f.channel + 1.2 + margin;
+    river.coords(x, z, c);
+    return c.s > lips[0] - 1.5 - margin && c.s < lips[f.steps - 1] + 2 + margin && Math.abs(c.t) < config.river.width / 2 + 1.5 + margin && river.dist(x, z) < 3 + margin;
   }
 
-  const at = (along, across = 0) => ({ x: src.x + up.x * along + side.x * across, z: src.z + up.z * along + side.z * across });
-  return { src, down, up, side, lips, top, poolLevel, rise, channel, inside, at, local };
+  return { lips, step, levelOf, levelAt, at, inside };
 }
 
 // The clearing's wildflower patches, each a loose drift of one color.

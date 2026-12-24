@@ -27,6 +27,7 @@ export function createTerrain(trail, meadow, palette) {
   const lake = meadow.lake;
   const L = config.lake;
   let carve = false; // off while the water's level is being found
+  const flowAt = { s: 0, t: 0, w: 0, dx: 0, dz: 0 };
 
   // The designed ground height (before facet jitter)
   function shapeAt(x, z) {
@@ -35,7 +36,7 @@ export function createTerrain(trail, meadow, palette) {
     const open = Math.min(Math.abs(x - s.x), Math.max(0, md));
     const rise = smoothstep(t.valleyStart, t.valleyEnd, open) * t.valleyRise;
     const calm = lerp(1, t.meadowHillScale, smoothstep(10, -10, md));
-    const off = s.y + hillHeight(x, z) * calm + meadow.hillAt(x, z) + rise + lake.falls.rise(x, z);
+    const off = s.y + hillHeight(x, z) * calm + meadow.hillAt(x, z) + rise;
 
     trail.nearest(x, z, near);
     let h;
@@ -52,13 +53,15 @@ export function createTerrain(trail, meadow, palette) {
     const b = lake.bounds;
     if (carve && x > b.xMin && x < b.xMax && z > b.zMin && z < b.zMax) {
       const ld = lake.signedDist(x, z);
-      const brim = lake.level + 0.25;
-      if (ld < 0) h = brim - (L.depth + 0.25) * smoothstep(0, -8, ld);
-      else if (ld < L.bank) h = Math.max(lerp(brim, h, smoothstep(0, L.bank, ld)), ld < 3 ? lake.level + 0.12 : -Infinity);
-      // The waterfall's stepped channel, and the banks beside it
-      const bed = lake.falls.channel(x, z);
-      if (typeof bed === 'number') h = bed;
-      else if (bed) h = Math.max(h, bed.bank);
+      if (ld < L.bank + 6) {
+        // The water's height here: the lake's, or a step lower below each waterfall lip
+        const k = lake.falls.step(lake.river.coords(x, z, flowAt).s);
+        const level = lake.falls.levelOf(k);
+        const brim = level + 0.25;
+        const bank = L.bank + k * config.waterfall.drop * 1.6; // the lower river sits in a gentler-sided gully
+        if (ld < 0) h = brim - (L.depth + 0.25) * smoothstep(0, -8, ld);
+        else if (ld < bank) h = Math.max(lerp(brim, h, smoothstep(0, bank, ld)), ld < 3 ? level + 0.12 : -Infinity);
+      }
     }
     return h;
   }

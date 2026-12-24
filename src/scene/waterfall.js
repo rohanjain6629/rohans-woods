@@ -4,7 +4,6 @@ import { createRng, lerp } from '../utils/random.js';
 import { buildInstances } from '../utils/geometry.js';
 import { woodsParts } from './assets.js';
 import { getFlatMaterial } from './textures.js';
-import { createWaterMaterial } from './water.js';
 
 const TAU = Math.PI * 2;
 
@@ -21,29 +20,13 @@ export function createWaterfall(world) {
   const rng = createRng(config.seed, 'falls');
   const group = new THREE.Group();
   const time = { value: 0 };
-  const yaw = Math.atan2(falls.down.x, falls.down.z); // facing downstream
-
-  // --- Pools: the woods' water material, flowing toward each lip ---
-  const poolMaterial = createWaterMaterial({});
-  for (let k = 0; k < f.steps; k++) {
-    const from = falls.lips[k];
-    const to = k + 1 < f.steps ? falls.lips[k + 1] : falls.top;
-    const g = new THREE.PlaneGeometry(f.channel * 2 + 0.6, to - from + 0.4, 6, 4).rotateX(-Math.PI / 2);
-    const flow = [];
-    const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) {
-      const across = p.getX(i);
-      const along = -p.getZ(i); // upstream is +along
-      flow.push(100 - (from + (to - from) / 2 + along), across, 1, -(f.channel + 0.3 - Math.abs(across)) - 1.2);
-    }
-    g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 4));
-    const mesh = new THREE.Mesh(g, poolMaterial);
-    const c = falls.at((from + to) / 2);
-    mesh.position.set(c.x, falls.poolLevel(k), c.z);
-    mesh.rotation.y = yaw + Math.PI;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
+  const steps = f.steps;
+  // At each lip: where it is, and which way the water is going over it
+  const lip = falls.lips.map((sv) => {
+    const c = falls.at(sv);
+    return { s: sv, x: c.x, z: c.z, yaw: Math.atan2(c.dx, c.dz) };
+  });
+  // (The pools between the lips and the river below are the lake's own water sheets, in lake.js)
 
   // --- Falling sheets: bowed curtains with white water streaming down ---
   const sheetUniforms = { uTime: time, uSky: { value: new THREE.Color() }, uBase: { value: new THREE.Color(config.water.baseColor) } };
@@ -100,10 +83,10 @@ export function createWaterfall(world) {
     }
     g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, sheetMaterial);
-    const c = falls.at(falls.lips[k] - 0.05);
-    const bottom = k === 0 ? lake.level : falls.poolLevel(k - 1);
+    const c = falls.at(lip[k].s + 0.05);
+    const bottom = falls.levelOf(k + 1);
     mesh.position.set(c.x, bottom + (f.drop + 0.35) / 2 - 0.05, c.z);
-    mesh.rotation.y = yaw;
+    mesh.rotation.y = lip[k].yaw;
     mesh.renderOrder = 3;
     group.add(mesh);
   }
@@ -139,35 +122,43 @@ export function createWaterfall(world) {
   for (let k = 0; k < f.steps; k++) {
     const g = new THREE.PlaneGeometry(f.width * 1.5, f.width * 1.1).rotateX(-Math.PI / 2);
     const mesh = new THREE.Mesh(g, churnMaterial);
-    const c = falls.at(falls.lips[k] - 0.9);
-    mesh.position.set(c.x, (k === 0 ? lake.level : falls.poolLevel(k - 1)) + 0.04, c.z);
-    mesh.rotation.y = yaw;
+    const c = falls.at(lip[k].s + 0.9);
+    mesh.position.set(c.x, falls.levelOf(k + 1) + 0.04, c.z);
+    mesh.rotation.y = lip[k].yaw;
     mesh.renderOrder = 4;
     group.add(mesh);
   }
 
-  // --- Mossy boulders framing each lip, and big ones flanking the rise ---
+  // --- Mossy boulders framing each lip, and big ones along the gully below ---
+  const half = config.river.width / 2;
   const rocks = [];
-  const place = (along, across, height, spread = 1) => {
-    const c = falls.at(along, across);
+  const place = (sv, across, height, spread = 1) => {
+    const c = falls.at(sv, across);
     rocks.push({ x: c.x, z: c.z, base: world.terrain.heightAt(c.x, c.z) - 0.4, height, spread, ry: rng() * TAU });
   };
-  for (let k = 0; k < f.steps; k++) {
-    const lip = falls.lips[k];
-    const pool = falls.poolLevel(k);
+  for (let k = 0; k < steps; k++) {
     for (const sideSign of [-1, 1]) {
-      const c = falls.at(lip, sideSign * (f.width / 2 + 0.5));
-      rocks.push({ x: c.x, z: c.z, base: pool - f.drop - 0.5, height: f.drop + 1.2 + rng() * 0.6, spread: 1.2, ry: rng() * TAU });
-      place(lip + 1.6, sideSign * (f.channel + 0.9), 1.1 + rng() * 0.6);
+      // A boulder each side of the fall, from the pool below up past the lip. The
+      // first lip is right beside the trail: keep those low, so they frame the
+      // view down the falls instead of blocking it
+      const height = k === 0 ? f.drop + 0.35 : f.drop + 1.1 + rng() * 0.5;
+      const c = falls.at(lip[k].s + 0.3, sideSign * (f.width / 2 + 0.45));
+      rocks.push({ x: c.x, z: c.z, base: falls.levelOf(k + 1) - 0.5, height, spread: k === 0 ? 1.4 : 1.1, ry: rng() * TAU });
+      if (k > 0) place(lip[k].s + 1.6, sideSign * (half + 0.9), 0.9 + rng() * 0.6);
     }
     // A low line of stones along the lip the water pours over
     for (let i = -2; i <= 2; i++) {
-      const c = falls.at(lip + 0.15, (i / 2) * (f.width / 2 - 0.3));
-      rocks.push({ x: c.x, z: c.z, base: pool - 0.75, height: 0.75, spread: 0.9, ry: rng() * TAU, small: true });
+      const c = falls.at(lip[k].s - 0.15, (i / 2) * (f.width / 2 - 0.3));
+      rocks.push({ x: c.x, z: c.z, base: falls.levelOf(k) - 0.75, height: 0.75, spread: 0.9, ry: rng() * TAU, small: true });
     }
   }
-  for (let i = 0; i < 6; i++) place(lerp(1, falls.top, rng()), (rng() < 0.5 ? -1 : 1) * lerp(f.channel + 3, f.hillWidth * 0.45, rng()), lerp(1.8, 3.4, rng()), 1.4);
-  for (let i = 0; i < 4; i++) place(lerp(-1, 1.5, rng()), (i < 2 ? -1 : 1) * lerp(f.width / 2 + 1.2, f.width / 2 + 3, rng()), lerp(0.7, 1.3, rng()));
+  const last = lip[steps - 1].s;
+  for (let i = 0; i < 7; i++) place(lerp(lip[0].s + 4, last + 14, rng()), (rng() < 0.5 ? -1 : 1) * lerp(half + 2, half + 5, rng()), lerp(1.3, 2.6, rng()), 1.3);
+  // ...and a couple standing out in the river below, for the bears and gulls
+  for (let i = 0; i < 2; i++) {
+    const c = falls.at(last + 5 + i * 6, (i ? 1 : -1) * half * 0.45);
+    rocks.push({ x: c.x, z: c.z, base: falls.levelOf(steps) - 0.6, height: 1.1, spread: 1.4, ry: rng() * TAU });
+  }
 
   const big = assets?.get('Rock_Medium_3');
   const small = assets?.get('Rock_Moss_3') ?? big;
@@ -199,7 +190,7 @@ export function createWaterfall(world) {
   const count = f.spray;
   const spray = new Float32Array(count * 3);
   const life = new Float32Array(count).map(() => rng());
-  const foot = falls.at(falls.lips[0] - 0.8);
+  const feet = lip.map((l, k) => ({ ...falls.at(l.s + 0.8), y: falls.levelOf(k + 1) }));
   const sprayGeometry = new THREE.BufferGeometry();
   sprayGeometry.setAttribute('position', new THREE.BufferAttribute(spray, 3));
   // A soft round droplet, not a square
@@ -217,27 +208,24 @@ export function createWaterfall(world) {
   group.add(sprayPoints);
   const seeds = Array.from({ length: count }, () => [rng() - 0.5, rng() - 0.5, rng()]);
 
-  // Where the camera looks as it crosses the river: the middle of the falls
-  const mid = falls.at(falls.lips[1] ?? falls.lips[0]);
-  const target = new THREE.Vector3(mid.x, falls.poolLevel(0), mid.z);
+  // Where the camera looks as it crosses the river: the foot of the falls, where the bears are
+  const mid = falls.at(last + 3);
+  const target = new THREE.Vector3(mid.x, falls.levelOf(steps) + 0.6, mid.z);
 
-  // lakeUniforms: the lake water's, so the pools follow the same live settings
-  function update(dt, skyColor, lakeUniforms) {
+  function update(dt, skyColor) {
     time.value += dt;
     sheetUniforms.uSky.value.copy(skyColor);
     sheetUniforms.uBase.value.set(config.water.baseColor);
     for (let i = 0; i < count; i++) {
       life[i] = (life[i] + dt * (0.45 + seeds[i][2] * 0.4)) % 1;
       const l = life[i];
+      const foot = feet[i % steps];
       spray[i * 3] = foot.x + seeds[i][0] * f.width * (0.6 + l);
-      spray[i * 3 + 1] = lake.level + 0.1 + l * 1.4;
+      spray[i * 3 + 1] = foot.y + 0.1 + l * 1.2;
       spray[i * 3 + 2] = foot.z + seeds[i][1] * f.width * 0.8 * (0.6 + l);
     }
     sprayGeometry.attributes.position.needsUpdate = true;
-    const pool = poolMaterial.userData.uniforms;
-    for (const key of ['uTime', 'uFlowSpeed', 'uRippleScale', 'uFoam', 'uGlow']) pool[key].value = lakeUniforms[key].value;
-    for (const key of ['uBase', 'uHighlight', 'uSky']) pool[key].value.copy(lakeUniforms[key].value);
   }
 
-  return { group, update, target, poolMaterial };
+  return { group, update, target };
 }

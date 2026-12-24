@@ -230,32 +230,30 @@ export const config = {
     below: 0.32, // the water sits this far below the trail at the crossing (the lake shares its level; banks are raised to suit)
     width: 6, // across the water
     path: [
-      [11, -1],
-      [0, 0],
-      [-12, 2],
-      [-24, 6],
-      [-34, 13],
-      [-40, 22], // its source: the foot of the waterfall (config.waterfall), ahead and to the left, facing the crossing
+      [11, -1], // out of the lake (it flows right to left across the trail)...
+      [0, 0], // ...under the stepping stones...
+      [-6, 0.2], // ...straight over the falls just left of the trail (config.waterfall)...
+      [-12, 0.5],
+      [-22, 3], // ...and winds on as a lower river, off into the trees
+      [-34, -1],
+      [-46, 3],
+      [-60, 1],
     ],
-    taper: 0, // the last share of its length narrows toward its source (0: full width right up to the falls)
+    taper: 0.25, // the last share of its length narrows as it disappears into the trees
     wobble: 1.2, // how ragged its banks are
     stones: { spacing: 1.2, size: [0.95, 1.3], height: 0.3, sway: 0.28 },
   },
 
-  // The waterfall at the river's source (scene/waterfall.js): stepped pools
-  // spilling down a rocky rise into the river, salmon leaping them
+  // The waterfall (scene/waterfall.js, layout in meadow.js createFalls): just
+  // left of the trail crossing the river tips over a few steps and runs on lower
   waterfall: {
     steps: 3,
-    drop: 1.7, // height of each fall
-    start: 0.6, // the lowest lip stands this far upstream of the river's source...
-    run: 4.2, // ...and each lip above it this much further
-    channel: 2.9, // half the width of the stepped channel the water runs down
-    width: 5, // width of each falling sheet
-    hill: 8, // height of the rocky rise the falls come off
-    hillLength: 20, // how far upstream the rise runs
-    hillWidth: 20, // and how wide it is
-    glance: 0.4, // how far the camera turns toward the falls as it crosses the river
-    spray: 70, // spray droplets at the foot of the falls
+    drop: 1, // height of each fall (3 steps: about 3 m in all)
+    start: 2, // the first lip is this far downstream of the trail's center (about 5 ft past its edge)...
+    run: 3.2, // ...and each next lip this much further
+    width: 6.4, // width of each falling sheet (a little wider than the river, to hide the water's edges at the lip)
+    glance: 0.45, // how far the camera turns toward the bears at the foot of the falls as it crosses
+    spray: 80, // spray droplets at the foot of the falls
   },
 
   // The salmon run (scene/salmon.js): fish up the river, leaping the falls, a bear fishing
@@ -270,8 +268,15 @@ export const config = {
     catchChance: 0.35, // share of good leaps at the bear's lip it catches
     holdTime: 2.6, // seconds it holds a catch
     bearScale: 1.1,
-    bearBack: 2.4, // the bear stands this far downstream of the lowest fall...
-    bearSide: 1.2, // ...and this far to one side
+    // The bears, by where they stand: metres downstream of the last fall, metres
+    // across the river (sign picks the bank), wading depth or on the bank, extra
+    // turn from facing upstream, size, and how far they lean in to watch.
+    // The first one lunges at the leapers.
+    bears: [
+      { downstream: 2.2, across: 0.9, wade: 0.5, turn: -0.2, scale: 1, lean: 0.14 },
+      { downstream: 7.5, across: -1.4, wade: 0.55, turn: 0.35, scale: 0.9, lean: 0.1 },
+      { downstream: 11, across: 4.6, onBank: true, turn: 1.6, scale: 1.05, lean: 0.06 },
+    ],
     awake: 140, // only animated within this distance of the camera
   },
 
