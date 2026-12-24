@@ -187,7 +187,8 @@ export function createGrass(world, tier) {
       tall *
       lerp(0.5, 1, smoothstep(1.45, 3.6, s.dist)) *
       // Low along the shore, so the water shows over it
-      lerp(config.lake.shoreGrass, 1, smoothstep(2, 16, meadow.lake.signedDist(s.x, s.z)));
+      lerp(config.lake.shoreGrass, 1, smoothstep(2, 16, meadow.lake.signedDist(s.x, s.z))) *
+      lerp(1, 0.4, meadow.lake.falls.sightline(s.x, s.z));
     const width = lerp(0.9, 1.35, rng());
     field.push({ x: s.x, y: s.y - 0.02, z: s.z, sx: width, sy: height, sz: width, ry: rng() * TAU, color: tint(s.x, s.z, 1) });
   };

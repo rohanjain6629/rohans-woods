@@ -228,16 +228,21 @@ export const config = {
   river: {
     distance: 378, // where along the trail it crosses (match the dip in trail.points)
     below: 0.32, // the water sits this far below the trail at the crossing (the lake shares its level; banks are raised to suit)
-    width: 6, // across the water
+    width: 5, // across the water
+    bankSlope: 0.4, // how steeply the river's banks rise from the water (the ground is only ever lowered)
     path: [
       [11, -1], // out of the lake (it flows right to left across the trail)...
       [0, 0], // ...under the stepping stones...
-      [-6, 0.2], // ...straight over the falls just left of the trail (config.waterfall)...
-      [-12, 0.5],
-      [-22, 3], // ...and winds on as a lower river, off into the trees
-      [-34, -1],
-      [-46, 3],
-      [-60, 1],
+      [-6, 0],
+      [-10.4, -1], // ...then bends back toward the trailhead, left of the trail
+      [-12.5, -4.2],
+      [-12.5, -9], // the three falls are on this stretch, facing the approach
+      [-12.5, -15],
+      [-12.5, -20],
+      [-14, -24],
+      [-17.5, -28], // ...and off into the meadow and trees
+      [-23, -31],
+      [-32, -33],
     ],
     taper: 0.25, // the last share of its length narrows as it disappears into the trees
     wobble: 1.2, // how ragged its banks are
@@ -248,21 +253,18 @@ export const config = {
   // left of the trail crossing the river tips over a few steps and runs on lower
   waterfall: {
     steps: 3,
-    drop: 1, // height of each fall (3 steps: about 3 m in all)
-    start: 2, // the first lip is this far downstream of the trail's center (about 5 ft past its edge)...
-    run: 3.2, // ...and each next lip this much further
-    width: 6.4, // width of each falling sheet (a little wider than the river, to hide the water's edges at the lip)
-    glance: 0.45, // how far the camera turns toward the bears at the foot of the falls as it crosses
-    spray: 80, // spray droplets at the foot of the falls
+    drop: 0.7, // height of each fall
+    start: 15, // the first lip: metres downstream of the trail crossing
+    run: 5.2, // ...and each next lip this much further (the pools the salmon swim between leaps)
+    glance: 0.5, // how far the camera turns toward the falls on the approach
+    glanceFrom: 34, // it starts turning this many metres before the crossing...
+    glanceTo: 4, // ...and has let go by this many, so the stones are crossed looking ahead
   },
-
-  // The salmon run (scene/salmon.js): fish up the river, leaping the falls, a bear fishing
   salmon: {
-    swimmers: 16,
-    swimSpeed: 1.6, // metres per second upstream
+    swimmers: 22,
+    swimSpeed: 1.3, // metres per second upstream
     size: 0.75, // length in metres
     leapTime: 0.95, // seconds in the air
-    leapGap: [1.2, 3.8], // seconds between leaps at each lip
     leapHeight: 0.7, // how far above the lip a leap peaks
     makeIt: 0.6, // share of leaps that clear the lip
     catchChance: 0.35, // share of good leaps at the bear's lip it catches
@@ -272,11 +274,11 @@ export const config = {
     // across the river (sign picks the bank), wading depth or on the bank, extra
     // turn from facing upstream, size, and how far they lean in to watch.
     // The first one lunges at the leapers.
-    bears: [
-      { downstream: 2.2, across: 0.9, wade: 0.5, turn: -0.2, scale: 1, lean: 0.14 },
-      { downstream: 7.5, across: -1.4, wade: 0.55, turn: 0.35, scale: 0.9, lean: 0.1 },
-      { downstream: 11, across: 4.6, onBank: true, turn: 1.6, scale: 1.05, lean: 0.06 },
-    ],
+    // The bear fishing at the foot of the falls: metres downstream of the last
+    // one and across the river, how deep it wades, its extra turn from facing
+    // upstream, size, and how far it leans in to watch. (The two wandering
+    // bears, one below the falls and one above, are in config.bears.roam.)
+    bears: [{ downstream: 2.2, across: 0.7, wade: 0.5, turn: -0.2, scale: 1, lean: 0.14 }],
     awake: 140, // only animated within this distance of the camera
   },
 
@@ -446,6 +448,17 @@ export const config = {
     speed: 1,
   },
 
+  // The berry bushes just past the river crossing, left of the trail (scene/props/berryBush.js)
+  berries: {
+    bushes: [
+      { distance: 386.5, offset: -4.6, size: 1.9 }, // [metres down the trail, metres from it (negative = left), height]
+      { distance: 388.5, offset: -6, size: 1.35 },
+      { distance: 384.5, offset: -6.4, size: 1.1 },
+    ],
+    perBush: 140,
+    color: '#C62F3D',
+  },
+
   // Low mist banks between the trees (scene/mist.js); high-tier count
   mist: {
     count: 140,
@@ -536,7 +549,10 @@ export const config = {
     restRate: 0.22, // how often they stop to stand
     roam: [
       { u: 0.44, offset: -15, radius: 5.5, scale: 1, turn: 1, clear: true }, // in the aspen grove
-      { u: 0.965, offset: -12, radius: 4.5, scale: 1.15, turn: -1, clear: false }, // out in the meadow, left of the way to the tower
+      // By the waterfall: one on the far bank below it, one above it by the berry bush
+      // (distance = metres down the trail, offset = negative is left of it)
+      { distance: 373, offset: -16.5, radius: 1.8, scale: 1.05, turn: 1, clear: true },
+      { distance: 389, offset: -10.5, radius: 2.8, scale: 1.1, turn: -1, clear: true },
     ],
   },
 

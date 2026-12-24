@@ -17,6 +17,19 @@ export function createMist(world, tier) {
     items.push({ x: s.x, y: s.y + m.lift, z: s.z, w, h: w * lerp(0.22, 0.34, rng()), seed: rng() });
   });
 
+  // Small puffs where each fall lands, and a few banks lying on the lake
+  const { falls, pools, level } = world.meadow.lake;
+  falls.lips.forEach((lip, k) => {
+    for (const across of [-1.1, 0.3, 1.4]) {
+      const p = falls.at(lip + 1, across);
+      items.push({ x: p.x, y: falls.levelOf(k + 1) - 0.25, z: p.z, w: lerp(1.8, 2.8, rng()), h: lerp(0.8, 1.2, rng()), seed: rng() });
+    }
+  });
+  for (let i = 0; i < 9; i++) {
+    const pool = pools[i % 2];
+    items.push({ x: pool.x + (rng() - 0.5) * pool.r * 1.4, y: level - 0.4, z: pool.z + (rng() - 0.5) * pool.r * 1.4, w: lerp(7, 13, rng()), h: lerp(1.4, 2.4, rng()), seed: rng() });
+  }
+
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3));
   geometry.setIndex([0, 1, 2, 0, 2, 3]);

@@ -52,15 +52,27 @@ export function createTerrain(trail, meadow, palette) {
     // it. After the trail's leveling, so the river can cut across the trail.
     const b = lake.bounds;
     if (carve && x > b.xMin && x < b.xMax && z > b.zMin && z < b.zMax) {
-      const ld = lake.signedDist(x, z);
-      if (ld < L.bank + 6) {
-        // The water's height here: the lake's, or a step lower below each waterfall lip
-        const k = lake.falls.step(lake.river.coords(x, z, flowAt).s);
-        const level = lake.falls.levelOf(k);
-        const brim = level + 0.25;
-        const bank = L.bank + k * config.waterfall.drop * 1.6; // the lower river sits in a gentler-sided gully
-        if (ld < 0) h = brim - (L.depth + 0.25) * smoothstep(0, -8, ld);
-        else if (ld < bank) h = Math.max(lerp(brim, h, smoothstep(0, bank, ld)), ld < 3 ? level + 0.12 : -Infinity);
+      const ld = lake.poolDist(x, z);
+      const brim = lake.level + 0.25;
+      if (ld < 0) h = brim - (L.depth + 0.25) * smoothstep(0, -8, ld);
+      else if (ld < L.bank) h = Math.max(lerp(brim, h, smoothstep(0, L.bank, ld)), ld < 3 ? lake.level + 0.12 : -Infinity);
+
+      // The river: a shallow bed at each step's water level, banks rising
+      // gently from it. It only ever lowers the ground, and leaves the trail
+      // alone except at the crossing.
+      const e = lake.river.dist(x, z);
+      if (e < 12) {
+        const sv = lake.river.coords(x, z, flowAt).s;
+        const level = lake.falls.levelOf(lake.falls.step(sv));
+        const target = e < 0 ? level + 0.1 - Math.min(1, -e * 0.7) : level + 0.1 + e * config.river.bankSlope;
+        if (target < h) {
+          const atCrossing = 1 - smoothstep(4, 7, Math.abs(sv - lake.river.crossS));
+          // (ground points this close to the trail belong to triangles under it)
+          const offTrail = smoothstep(3, 4, trail.clearance(x, z));
+          // At the crossing the river cuts through the trail, but its banks on
+          // the trail stay at the trail's height, so it meets the stones cleanly
+          h = lerp(h, target, e < 0 ? Math.max(atCrossing, offTrail) : offTrail);
+        }
       }
     }
     return h;

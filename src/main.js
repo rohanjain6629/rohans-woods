@@ -25,6 +25,7 @@ import { loadAssets } from './scene/assets.js';
 import { createMist } from './scene/mist.js';
 import { createWaterfall } from './scene/waterfall.js';
 import { createSalmonRun } from './scene/salmon.js';
+import { berryClearings, createBerryBushes } from './scene/props/berryBush.js';
 import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
 import { createPostFx } from './scene/postfx.js';
@@ -98,7 +99,7 @@ const endIndex = stops.findIndex((stop) => stop.type === 'end');
 const ascent = createLookoutAscent(trail, terrain, stopLayout.spots[endIndex]);
 const route = createRoute(trail, ascent);
 const journey = stops.map((stop) => (stop.type === 'end' ? { ...stop, t: route.max } : stop));
-const world = { trail, meadow, terrain, palette, ascent, assets, shadows, keepClear: [...stopLayout.keepClear, ...bearClearings(trail)] };
+const world = { trail, meadow, terrain, palette, ascent, assets, shadows, keepClear: [...stopLayout.keepClear, ...bearClearings(trail), ...berryClearings(trail)] };
 
 const forest = createForest(world, tier);
 const undergrowth = createUndergrowth(world, tier);
@@ -121,6 +122,7 @@ scene.add(
   lake.group,
   waterfall.group,
   salmon.group,
+  createBerryBushes(world),
   stopProps.group,
   bears.group,
   shafts.mesh,
@@ -375,8 +377,10 @@ renderer.setAnimationLoop((now) => {
     stop.index === endIndex
       ? smoothstep(config.lookout.gazeAt, 0.6, route.remaining(progress))
       : stop.look * config.stops.lookStrength;
-  // Crossing the river, the bear glances upstream at the waterfall
-  const glance = config.waterfall.glance * (1 - smoothstep(4, 26, Math.abs(progress - meadow.lake.river.u) * trail.length));
+  // Coming down to the river, the bear looks over at the waterfall, then faces ahead for the stones
+  const W = config.waterfall;
+  const short = (meadow.lake.river.u - progress) * trail.length; // metres still to the crossing
+  const glance = W.glance * smoothstep(W.glanceTo, W.glanceTo + 8, short) * (1 - smoothstep(W.glanceFrom - 10, W.glanceFrom, short));
   if (glance > look.weight) {
     look.point = waterfall.target;
     look.weight = glance;

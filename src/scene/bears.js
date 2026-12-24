@@ -13,10 +13,11 @@ function centers(trail) {
   const side = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
   return config.bears.roam.map((roam) => {
-    trail.curve.getPointAt(roam.u, point);
-    trail.curve.getTangentAt(roam.u, tangent);
+    const u = roam.u ?? trail.sampleAtZ(-roam.distance).u; // the trail runs down -z
+    trail.curve.getPointAt(u, point);
+    trail.curve.getTangentAt(u, tangent);
     side.crossVectors(tangent, up).normalize();
-    return { ...roam, x: point.x + side.x * roam.offset, z: point.z + side.z * roam.offset };
+    return { ...roam, u, x: point.x + side.x * roam.offset, z: point.z + side.z * roam.offset };
   });
 }
 

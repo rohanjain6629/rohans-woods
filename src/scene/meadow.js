@@ -57,12 +57,18 @@ function createLakeShape(trail, lookout) {
     return Math.min(a, b) - h * h * blend * 0.25;
   };
 
-  // Distance to the shore: negative over the water, positive on land
-  function signedDist(x, z) {
+  // The same, for the lake's pools alone (without the river)
+  function poolDist(x, z) {
     let d = Infinity;
     for (const p of pools) d = smin(d, Math.hypot(x - p.x, z - p.z) - p.r, k);
     d += (valueNoise(x * 0.06, z * 0.06, 41) - 0.5) * l.wobble;
     if (d < l.trailClear) d = Math.max(d, l.trailClear - trail.clearance(x, z));
+    return Math.max(d, l.towerClear - Math.hypot(x - lookout.x, z - lookout.z));
+  }
+
+  // Distance to the shore: negative over the water, positive on land
+  function signedDist(x, z) {
+    let d = poolDist(x, z);
     // The river is allowed across the trail: that's the crossing
     d = smin(d, river.dist(x, z), 4);
     d = Math.max(d, l.towerClear - Math.hypot(x - lookout.x, z - lookout.z));
@@ -79,7 +85,7 @@ function createLakeShape(trail, lookout) {
     { ...river.bounds },
   );
 
-  const lakeShape = { pools, river, signedDist, bounds, level: 0 };
+  const lakeShape = { pools, river, signedDist, poolDist, bounds, level: 0 };
   lakeShape.falls = createFalls(river, lakeShape);
   // level: the water's height, set by the terrain once it knows the ground
   return lakeShape;
@@ -191,7 +197,8 @@ function createRiver(trail, pool) {
 
   // How far downstream the trail crossing is
   const crossS = coords(cross.x, cross.z, {}).s;
-  return { dist, coords, length, crossS, bounds, u, cross, along, side, curve };
+  const halfAt = (sv) => half[Math.round(Math.min(1, Math.max(0, sv / length)) * n)];
+  return { dist, coords, halfAt, length, crossS, bounds, u, cross, along, side, curve };
 }
 
 // The waterfall's layout: just downstream of the trail crossing the river
@@ -223,13 +230,26 @@ function createFalls(river, lake) {
     return { x: p.x - tangent.z * across, z: p.z + tangent.x * across, dx: tangent.x, dz: tangent.z };
   }
 
-  // Keep grass and plants off the falls and the rocks round them
+  // Keep grass and plants off the falls, the pools below them and their rocks
   function inside(x, z, margin = 0) {
+    if (river.dist(x, z) > 1 + margin) return false;
     river.coords(x, z, c);
-    return c.s > lips[0] - 1.5 - margin && c.s < lips[f.steps - 1] + 2 + margin && Math.abs(c.t) < config.river.width / 2 + 1.5 + margin && river.dist(x, z) < 3 + margin;
+    return c.s > lips[0] - 2 && c.s < lips[f.steps - 1] + 12;
   }
 
-  return { lips, step, levelOf, levelAt, at, inside };
+  // 0..1: how much (x, z) lies between the approaching trail and the falls,
+  // where anything tall would hide them
+  function sightline(x, z) {
+    const dx = x - river.cross.x;
+    const dz = z - river.cross.z;
+    const right = dx * river.side.x + dz * river.side.z; // negative = left of the trail
+    const ahead = dx * river.along.x + dz * river.along.z; // negative = toward the trailhead
+    return (
+      smoothstep(-20, -16, right) * (1 - smoothstep(-1.5, -0.8, right)) * smoothstep(-36, -30, ahead) * (1 - smoothstep(-3, -1, ahead))
+    );
+  }
+
+  return { lips, step, levelOf, levelAt, at, inside, sightline };
 }
 
 // The clearing's wildflower patches, each a loose drift of one color.
@@ -258,7 +278,7 @@ export function createMeadowCover(world, tier) {
       const x = px + Math.cos(angle) * r;
       const z = pz + Math.sin(angle) * r;
       const size = f.meadowGrassHeight * lerp(0.75, 1.05, rng());
-      if (trail.clearance(x, z) < 1.7 || meadow.signedDist(x, z) > 0 || meadow.lake.signedDist(x, z) < 1.5 || meadow.lake.falls.inside(x, z, 1)) continue;
+      if (trail.clearance(x, z) < 1.7 || meadow.signedDist(x, z) > 0 || meadow.lake.signedDist(x, z) < 1.5 || meadow.lake.falls.inside(x, z, 1) || meadow.lake.falls.sightline(x, z) > 0.5) continue;
       flowers.push({ x, y: terrain.heightAt(x, z), z, sx: size * 1.2, sy: size, sz: size * 1.2, ry: rng() * TAU, color });
     }
   });

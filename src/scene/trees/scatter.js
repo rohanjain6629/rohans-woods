@@ -20,7 +20,8 @@ function offer(world, x, z, u, minDist, place, avoidProps = true) {
   }
   if (x < terrain.xMin + 2 || x > terrain.xMax - 2 || z < terrain.zMin + 2 || z > terrain.zMax - 2) return;
   if (world.meadow.lake.signedDist(x, z) < config.lake.margin) return; // nothing grows in the lake
-  if (world.meadow.lake.falls.inside(x, z, 3)) return; // ...or in or right beside the waterfall's channel
+  if (world.meadow.lake.falls.inside(x, z, 0.5)) return; // ...or on the waterfall
+  if (avoidProps && world.meadow.lake.falls.sightline(x, z) > 0.5) return; // nothing tall in front of the falls
   const dist = trail.clearance(x, z);
   if (dist < minDist) return; // inside the trail corridor (true distance, so bends stay clear)
   spot.x = x;

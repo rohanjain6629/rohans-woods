@@ -65,7 +65,7 @@ const GLSL_NOISE = /* glsl */ `
 `;
 
 // stones: [{ x, z, r }] (up to MAX_STONES); current: the river's downstream direction there [dx, dz]
-export function createWaterMaterial({ stones = [], current = [1, 0] } = {}) {
+export function createWaterMaterial({ stones = [], current = [1, 0], lips = [] } = {}) {
   const w = config.water;
   const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
   const stoneData = Array.from({ length: MAX_STONES }, (_, i) => {
@@ -85,6 +85,8 @@ export function createWaterMaterial({ stones = [], current = [1, 0] } = {}) {
     uStones: { value: stoneData },
     uStoneCount: { value: Math.min(stones.length, MAX_STONES) },
     uCurrent: { value: new THREE.Vector2(current[0], current[1]).normalize() },
+    // Where the river tips over the falls (metres downstream), far off if none
+    uLips: { value: new THREE.Vector3(lips[0] ?? -99, lips[1] ?? -99, lips[2] ?? -99) },
   };
   material.userData.uniforms = uniforms;
 
@@ -123,6 +125,7 @@ export function createWaterMaterial({ stones = [], current = [1, 0] } = {}) {
         uniform vec3 uStones[${MAX_STONES}];
         uniform int uStoneCount;
         uniform vec2 uCurrent;
+        uniform vec3 uLips;
         varying vec4 vFlow;
         varying vec3 vWorld;
         ${GLSL_NOISE}
@@ -151,7 +154,7 @@ export function createWaterMaterial({ stones = [], current = [1, 0] } = {}) {
           float edge = riv > 0.01 ? mix(wCellEdge(l2, t * 0.3), wCellEdge(r2, t * 0.6), riv) : wCellEdge(l2, t * 0.3);
           float lines = 1.0 - smoothstep(0.015, mix(0.06, 0.11, riv), edge);
           // Broken into streaks by a third, slower noise, so it never reads as a net
-          float keep = smoothstep(0.0, 0.7, wSnoise(mix(lake * 0.09, vec2(river.x * 0.14 - t * uFlowSpeed * 0.3, river.y * 0.5), riv) * sc + 7.3));
+          float keep = smoothstep(0.0, 0.7, mix(wSnoise(lake * 0.09 * sc + 7.3), wSnoise(vec2(river.x * 0.14 - t * uFlowSpeed * 0.3, river.y * 0.5) * sc + 7.3), riv));
           lines *= keep;
 
           float crest = smoothstep(0.45, 1.0, n1) * 0.4 + lines * mix(0.18, 0.6, riv);
@@ -166,10 +169,31 @@ export function createWaterMaterial({ stones = [], current = [1, 0] } = {}) {
           float fres = pow(1.0 - clamp(dot(nrm, normalize(vViewPosition)), 0.0, 1.0), 5.0);
           col = mix(col, uSky, fres * 0.38);
 
+          // Painterly texture: broad drifts of teal in the slate...
+          float drift = wSnoise(vWorld.xz * 0.13 + vec2(t * 0.02, 0.0));
+          col = mix(col, col * vec3(0.78, 1.1, 1.08), smoothstep(-0.1, 0.7, drift) * 0.7);
+          // ...short brush strokes of reflected sky and darker dabs beside them,
+          // lying flat on the lake and running with the current in the river...
+          vec2 brushL = vec2(vWorld.x * 0.42 + t * 0.07, vWorld.z * 1.9) * sc;
+          vec2 brushR = vec2(river.x * 0.75 - t * uFlowSpeed * 1.3, river.y * 2.6) * sc;
+          float stroke = smoothstep(0.5, 0.78, mix(wSnoise(brushL), wSnoise(brushR), riv));
+          float dab = smoothstep(0.5, 0.8, mix(wSnoise(brushL * 1.35 + vec2(31.0, 7.0)), wSnoise(brushR * 1.35 + vec2(31.0, 7.0)), riv));
+          col = mix(col, col * 0.66, dab * 0.55);
+          col = mix(col, uSky, stroke * 0.36);
+          // ...the banks' broken reflections round the lake's edge...
+          float mirror = smoothstep(-6.0, -1.8, shore) * (1.0 - riv);
+          col *= 1.0 - mirror * (0.2 + 0.18 * wSnoise(vec2(vWorld.x * 1.1, vWorld.z * 0.22 + t * 0.08)));
+          // ...and here and there a glint that comes and goes
+          vec2 cell = floor(vWorld.xz * 2.6);
+          vec2 spark = wHash2(cell);
+          float glint = step(0.86, spark.x) * smoothstep(0.93, 1.0, sin(t * 1.7 + spark.y * 40.0));
+          glint *= smoothstep(0.3, 0.05, length((fract(vWorld.xz * 2.6) - 0.5) * vec2(0.6, 1.4)));
+          col += uHighlight * glint * 0.9;
+
           // Foam along the banks, broken up by the moving water
           // (the banks slope under the surface, so the visible waterline sits about 1.5 m inside the shape's edge)
           float band = 1.0 - smoothstep(0.0, 0.45, abs(shore + 1.45));
-          float breakup = wSnoise(vec2(river.x * 0.5 - t * uFlowSpeed * 0.8, river.y * 1.5) * mix(1.0, 0.0, 1.0 - riv) + lake * 0.4 * (1.0 - riv) + t * 0.05);
+          float breakup = mix(wSnoise(lake * 0.4 + t * 0.05), wSnoise(vec2(river.x * 0.5 - t * uFlowSpeed * 0.8, river.y * 1.5)), riv);
           float foam = band * smoothstep(0.1, 0.65, breakup + 0.15 * sin(t * 1.3 + vWorld.x * 0.5)) * 0.75;
 
           // Wakes: a ring round each stepping stone and a V trailing downstream
@@ -192,6 +216,18 @@ export function createWaterMaterial({ stones = [], current = [1, 0] } = {}) {
               v = (arms * ripple + wash * (0.5 + 0.5 * wSnoise(vec2(along * 1.5 - t * uFlowSpeed * 2.0, side * 2.0)))) * fade;
             }
             foam += ring + v;
+          }
+
+          // The falls: the water streaks as it speeds up to each lip, and boils white below it
+          if (riv > 0.5) {
+            for (int i = 0; i < 3; i++) {
+              float below = river.x - uLips[i];
+              float boil = smoothstep(0.1, 0.55, below) * (1.0 - smoothstep(0.8, 2.6, below));
+              float bubbles = wSnoise(vec2(below * 3.2 - t * 3.0, river.y * 2.6)) * 0.6 + wSnoise(vec2(below * 7.0 - t * 4.5, river.y * 6.0)) * 0.4;
+              foam += boil * smoothstep(-0.45, 0.35, bubbles + (0.9 - below) * 0.4);
+              float above = -below;
+              if (above > 0.0 && above < 1.6) foam += smoothstep(1.6, 0.2, above) * smoothstep(0.25, 0.75, wSnoise(vec2(river.y * 3.6, river.x * 0.7 - t * 2.6))) * 0.7;
+            }
           }
 
           foam = clamp(foam * uFoam, 0.0, 1.0);
