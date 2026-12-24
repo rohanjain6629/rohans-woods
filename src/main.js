@@ -296,7 +296,7 @@ if (reduced) scroll.freeze();
 if (debug) setupDebug();
 if (debug || import.meta.env.DEV) {
   // Hooks for scripts/screenshots.mjs
-  window.__woods = { ready: true, tier, reduced, jumpTo, config, closeCard, end: route.max, trailLength: trail.length, map, ambience, wave: () => gait.wave(),
+  window.__woods = { ready: true, tier, reduced, jumpTo, config, closeCard, end: route.max, trailLength: trail.length, renderer, scene, sunLight, map, ambience, wave: () => gait.wave(),
     // Stills are taken looking straight ahead, wherever the real mouse happens to be
     setLookAround: (on) => {
       pointer.on = on;

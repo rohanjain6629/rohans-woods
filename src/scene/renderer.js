@@ -36,8 +36,9 @@ export function createRenderer(canvas, camera, tier) {
       const struggling = slow / watched > 0.6;
       slow = watched = 0;
       const current = renderer.getPixelRatio();
-      if (!struggling || current <= g.minPixelRatio) return;
-      cap = Math.max(g.minPixelRatio, current - g.step);
+      const floor = tier === 'high' ? g.minPixelRatioHigh : g.minPixelRatio;
+      if (!struggling || current <= floor) return;
+      cap = Math.max(floor, current - g.step);
       resize();
       window.dispatchEvent(new Event('resize')); // the post pass sizes itself off this
     },

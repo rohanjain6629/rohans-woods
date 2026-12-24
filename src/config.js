@@ -506,10 +506,12 @@ export const config = {
 
   // If frames run slow anyway, the resolution steps down until they don't
   governor: {
-    slowFrame: 30, // ms: a frame slower than this counts against the device (about 33 fps)
+    slowFrame: 40, // ms: a frame slower than this counts against the device (25 fps). Above 33 ms on purpose: a browser capped at
+    // 30 fps (Chrome's Energy Saver on battery, low-power modes) runs every frame at 33 ms with the GPU idle, and isn't struggling
     patience: 2.5, // seconds of mostly slow frames before stepping down
     step: 0.25, // how much pixel ratio each step gives up
-    minPixelRatio: 0.75,
+    minPixelRatio: 0.75, // the floor on medium and low...
+    minPixelRatioHigh: 1, // ...and on the high tier, which never drops below the screen's own pixels
   },
 
   // prefers-reduced-motion: no bob, kick or roll, and stops are cross-faded between instead of run
