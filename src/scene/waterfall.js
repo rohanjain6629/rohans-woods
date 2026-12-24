@@ -202,7 +202,16 @@ export function createWaterfall(world) {
   const foot = falls.at(falls.lips[0] - 0.8);
   const sprayGeometry = new THREE.BufferGeometry();
   sprayGeometry.setAttribute('position', new THREE.BufferAttribute(spray, 3));
-  const sprayMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.12, transparent: true, opacity: 0.55, depthWrite: false });
+  // A soft round droplet, not a square
+  const dot = document.createElement('canvas');
+  dot.width = dot.height = 32;
+  const ctx = dot.getContext('2d');
+  const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 32, 32);
+  const sprayMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, map: new THREE.CanvasTexture(dot), transparent: true, opacity: 0.6, depthWrite: false });
   const sprayPoints = new THREE.Points(sprayGeometry, sprayMaterial);
   sprayPoints.frustumCulled = false;
   group.add(sprayPoints);

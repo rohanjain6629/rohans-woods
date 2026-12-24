@@ -258,6 +258,23 @@ export const config = {
     spray: 70, // spray droplets at the foot of the falls
   },
 
+  // The salmon run (scene/salmon.js): fish up the river, leaping the falls, a bear fishing
+  salmon: {
+    swimmers: 16,
+    swimSpeed: 1.6, // metres per second upstream
+    size: 0.75, // length in metres
+    leapTime: 0.95, // seconds in the air
+    leapGap: [1.2, 3.8], // seconds between leaps at each lip
+    leapHeight: 0.7, // how far above the lip a leap peaks
+    makeIt: 0.6, // share of leaps that clear the lip
+    catchChance: 0.35, // share of good leaps at the bear's lip it catches
+    holdTime: 2.6, // seconds it holds a catch
+    bearScale: 1.1,
+    bearBack: 2.4, // the bear stands this far downstream of the lowest fall...
+    bearSide: 1.2, // ...and this far to one side
+    awake: 140, // only animated within this distance of the camera
+  },
+
   // The water's look (scene/water.js); live in ?debug → Water
   water: {
     flowSpeed: 1.2, // how fast the river's current runs downstream (negative runs it upstream)

@@ -20,7 +20,7 @@ function offer(world, x, z, u, minDist, place, avoidProps = true) {
   }
   if (x < terrain.xMin + 2 || x > terrain.xMax - 2 || z < terrain.zMin + 2 || z > terrain.zMax - 2) return;
   if (world.meadow.lake.signedDist(x, z) < config.lake.margin) return; // nothing grows in the lake
-  if (world.meadow.lake.falls.inside(x, z, 0.5)) return; // ...or in the waterfall's channel
+  if (world.meadow.lake.falls.inside(x, z, 3)) return; // ...or in or right beside the waterfall's channel
   const dist = trail.clearance(x, z);
   if (dist < minDist) return; // inside the trail corridor (true distance, so bends stay clear)
   spot.x = x;
@@ -180,7 +180,10 @@ export function createForest(world, tier) {
 
   // Lone trees out in the meadow
   for (const lone of config.meadow.loneTrees) {
-    plant(lone.kind, meadow.center.x + lone.dx, meadow.center.z + lone.dz, lone.scale, 0);
+    const x = meadow.center.x + lone.dx;
+    const z = meadow.center.z + lone.dz;
+    if (meadow.lake.falls.inside(x, z, 4) || meadow.lake.signedDist(x, z) < config.lake.margin) continue; // not in the water or on the falls
+    plant(lone.kind, x, z, lone.scale, 0);
   }
 
   const material = getSoftMaterial();

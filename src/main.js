@@ -24,6 +24,7 @@ import { cullChunks, fogReach } from './scene/chunks.js';
 import { loadAssets } from './scene/assets.js';
 import { createMist } from './scene/mist.js';
 import { createWaterfall } from './scene/waterfall.js';
+import { createSalmonRun } from './scene/salmon.js';
 import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
 import { createPostFx } from './scene/postfx.js';
@@ -108,6 +109,7 @@ const bears = createBears(world, { still: prefersReducedMotion() });
 const lake = createLake(world, tier);
 const mist = createMist(world, tier);
 const waterfall = createWaterfall(world);
+const salmon = createSalmonRun(world);
 scene.add(
   terrain.mesh,
   createTrailRibbon(trail, terrain, palette),
@@ -118,6 +120,7 @@ scene.add(
   createMeadowCover(world, tier),
   lake.group,
   waterfall.group,
+  salmon.group,
   stopProps.group,
   bears.group,
   shafts.mesh,
@@ -435,6 +438,7 @@ renderer.setAnimationLoop((now) => {
   mist.update(time, scene.fog.color, progress / route.max);
   lake.update(dt, scene.fog.color, sunLight.color);
   waterfall.update(dt, scene.fog.color, lake.material.userData.uniforms);
+  salmon.update(dt, time, rig.camera);
   bears.update(dt, time);
   ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside });
   updateWind(time);
