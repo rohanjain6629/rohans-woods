@@ -23,6 +23,7 @@ import { createGrass } from './scene/grass.js';
 import { cullChunks, fogReach } from './scene/chunks.js';
 import { loadAssets } from './scene/assets.js';
 import { createMist } from './scene/mist.js';
+import { createWaterfall } from './scene/waterfall.js';
 import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
 import { createPostFx } from './scene/postfx.js';
@@ -106,6 +107,7 @@ const particles = createParticles(world, tier);
 const bears = createBears(world, { still: prefersReducedMotion() });
 const lake = createLake(world, tier);
 const mist = createMist(world, tier);
+const waterfall = createWaterfall(world);
 scene.add(
   terrain.mesh,
   createTrailRibbon(trail, terrain, palette),
@@ -115,6 +117,7 @@ scene.add(
   createGrass(world, tier).group,
   createMeadowCover(world, tier),
   lake.group,
+  waterfall.group,
   stopProps.group,
   bears.group,
   shafts.mesh,
@@ -369,6 +372,12 @@ renderer.setAnimationLoop((now) => {
     stop.index === endIndex
       ? smoothstep(config.lookout.gazeAt, 0.6, route.remaining(progress))
       : stop.look * config.stops.lookStrength;
+  // Crossing the river, the bear glances upstream at the waterfall
+  const glance = config.waterfall.glance * (1 - smoothstep(4, 26, Math.abs(progress - meadow.lake.river.u) * trail.length));
+  if (glance > look.weight) {
+    look.point = waterfall.target;
+    look.weight = glance;
+  }
   updateStopCard(stop, dt);
 
   // In the cab: look around with the pointer, and the posters become links
@@ -424,7 +433,8 @@ renderer.setAnimationLoop((now) => {
   timeOfDay.update(progress / route.max);
   if (shadows) followSun();
   mist.update(time, scene.fog.color, progress / route.max);
-  lake.update(time, scene.fog.color, sky.uniforms.topColor.value);
+  lake.update(dt, scene.fog.color, sunLight.color);
+  waterfall.update(dt, scene.fog.color, lake.material.userData.uniforms);
   bears.update(dt, time);
   ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside });
   updateWind(time);
@@ -546,6 +556,16 @@ async function setupDebug() {
   lookoutFolder.add(config.lookout, 'lookPitch', 0, 30, 1);
   lookoutFolder.add(config.lookout, 'dragTurn', 0, 6, 0.1);
 
+  const waterFolder = gui.addFolder('Water');
+  waterFolder.add(config.water, 'flowSpeed', -2, 4, 0.05).name('flow speed');
+  waterFolder.add(config.water, 'flowAngle', 0, 360, 1).name('lake drift angle');
+  waterFolder.add(config.water, 'rippleScale', 0.3, 3, 0.05).name('ripple scale');
+  waterFolder.add(config.water, 'foamIntensity', 0, 2, 0.05).name('foam');
+  waterFolder.addColor(config.water, 'baseColor').name('base color');
+  waterFolder.addColor(config.water, 'highlightColor').name('highlight color');
+  waterFolder.addColor(config.water, 'skyColor').name('sky reflection');
+  waterFolder.add(config.water, 'follow', 0, 1, 0.01).name('follows time of day');
+  waterFolder.add(config.water, 'glow', 0, 0.6, 0.01);
   const scrollFolder = gui.addFolder('Scroll');
   scrollFolder.add(config.move, 'push', 0.5, 8, 0.1).name('metres per notch');
   scrollFolder.add(config.move, 'topSpeed', 3, 30, 0.5).name('top speed');

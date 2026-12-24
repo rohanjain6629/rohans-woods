@@ -5,6 +5,7 @@ import { buildInstances } from '../utils/geometry.js';
 import { buildTuft, createBladeMaterial } from './foliage.js';
 import { woodsParts } from './assets.js';
 import { getFlatMaterial } from './textures.js';
+import { createWaterMaterial } from './water.js';
 
 const TAU = Math.PI * 2;
 
@@ -28,11 +29,8 @@ export function createLake(world, tier) {
   const dz = (zMax - zMin) / nz;
   const index = new Int32Array((nx + 1) * (nz + 1)).fill(-1);
   const verts = [];
-  const colors = [];
-  const phases = [];
-  const deep = new THREE.Color(palette.waterDeep);
-  const shallow = new THREE.Color(palette.water);
-  const color = new THREE.Color();
+  const flow = [];
+  const river = { s: 0, t: 0, w: 0, dx: 0, dz: 0 };
 
   const vertex = (ix, iz) => {
     const key = iz * (nx + 1) + ix;
@@ -42,12 +40,11 @@ export function createLake(world, tier) {
     const x = xMin + (ix + (edge ? 0 : (rng() - 0.5) * 0.6)) * dx;
     const z = zMin + (iz + (edge ? 0 : (rng() - 0.5) * 0.6)) * dz;
     const d = lake.signedDist(x, z);
-    // Darker out in the middle, lighter over the shallows
-    color.copy(deep).lerp(shallow, smoothstep(-14, -1, d) * 0.8 + rng() * 0.2);
+    // Its flow: where it sits along and across the river, how riverish, and the shore distance
+    lake.river.coords(x, z, river);
     index[key] = verts.length / 3;
     verts.push(x, lake.level, z);
-    colors.push(color.r, color.g, color.b);
-    phases.push(valueNoise(x * 0.15, z * 0.15, 7) * TAU, lerp(0.7, 1.3, rng()));
+    flow.push(river.s, river.t, river.w, d);
     return index[key];
   };
 
@@ -66,17 +63,20 @@ export function createLake(world, tier) {
   }
 
   const geometry = new THREE.BufferGeometry();
-  const positions = new THREE.Float32BufferAttribute(verts, 3);
-  positions.setUsage(THREE.DynamicDrawUsage);
-  geometry.setAttribute('position', positions);
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(verts.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geometry.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 4));
   geometry.setIndex(indices);
   geometry.computeBoundingSphere();
 
-  // Phong, for the one shiny thing in the woods: each facet glints as it tilts to the sun
-  const material = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 70 });
+  // The stepping stones first: the water foams round them
+  const crossing = createSteppingStones(world, lake);
+  const at = crossing.stones[Math.floor(crossing.stones.length / 2)];
+  const current = at ? lake.river.coords(at.x, at.z, {}) : { dx: 1, dz: 0 };
+  const material = createWaterMaterial({ stones: crossing.stones, current: [current.dx, current.dz] });
   const water = new THREE.Mesh(geometry, material);
-  group.add(water);
+  water.receiveShadow = true;
+  group.add(water, crossing.group);
 
   // --- Reeds, in clumps along the shore ---
   const blades = createBladeMaterial();
@@ -140,28 +140,25 @@ export function createLake(world, tier) {
   }
   group.add(buildInstances(pad, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), pads));
 
-  group.add(createSteppingStones(world, lake));
-
-  // --- Each frame: ripple the facets, and take the sky's color ---
-  const base = new THREE.Color(1, 1, 1);
-  const glow = new THREE.Color();
-  const mirror = new THREE.Color();
-  // horizon / zenith: the sky's colors right now, which the water reflects
-  function update(time, horizon, zenith) {
-    const s = time * l.rippleSpeed;
-    const arr = positions.array;
-    for (let i = 0, v = 0; i < arr.length; i += 3, v += 2) {
-      arr[i + 1] = lake.level + Math.sin(s * phases[v + 1] + phases[v]) * l.ripple;
-    }
-    positions.needsUpdate = true;
-    // The water mirrors the horizon: tint it toward the sky and let it glow a little
-    mirror.copy(horizon).lerp(zenith, 0.55);
-    material.color.copy(base).lerp(mirror, l.reflect);
-    material.emissive.copy(glow.copy(mirror).multiplyScalar(l.reflect * 0.5));
-    material.specular.copy(horizon).multiplyScalar(l.glint);
+  // --- Each frame: the current moves on, and the light follows the time of day ---
+  const u = material.userData.uniforms;
+  const highlight = new THREE.Color();
+  const sky = new THREE.Color();
+  // dt: seconds since the last frame; horizon / sun: the sky's horizon and the sunlight's colors now
+  function update(dt, horizon, sun) {
+    const w = config.water;
+    u.uTime.value += dt;
+    u.uFlowSpeed.value = w.flowSpeed;
+    u.uFlowAngle.value = THREE.MathUtils.degToRad(w.flowAngle);
+    u.uRippleScale.value = w.rippleScale;
+    u.uFoam.value = w.foamIntensity;
+    u.uGlow.value = w.glow;
+    u.uBase.value.set(w.baseColor);
+    u.uHighlight.value.copy(highlight.set(w.highlightColor).lerp(sun, w.follow * 0.6));
+    u.uSky.value.copy(sky.set(w.skyColor).lerp(horizon, w.follow));
   }
 
-  return { group, update };
+  return { group, update, material };
 }
 
 // The river crossing: a line of flat-topped stones along the trail where it
@@ -213,7 +210,8 @@ function createSteppingStones(world, lake) {
     mesh.receiveShadow = true;
     group.add(mesh);
   }
-  return group;
+  // Where the water meets each stone, for the wakes: center and radius at the waterline
+  return { group, stones: stones.map((s) => ({ x: s.x, z: s.z, r: s.size * 0.6 })) };
 }
 
 // The low tier's stone: a squat, faceted, flat-topped lump standing on y = 0

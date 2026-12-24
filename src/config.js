@@ -232,15 +232,43 @@ export const config = {
     path: [
       [11, -1],
       [0, 0],
-      [-13, 2],
-      [-34, -2],
-      [-58, 3],
-      [-84, -1],
-      [-110, 2],
+      [-12, 2],
+      [-24, 6],
+      [-34, 13],
+      [-40, 22], // its source: the foot of the waterfall (config.waterfall), ahead and to the left, facing the crossing
     ],
-    taper: 0.3, // the last share of its length narrows toward its source in the trees
+    taper: 0, // the last share of its length narrows toward its source (0: full width right up to the falls)
     wobble: 1.2, // how ragged its banks are
     stones: { spacing: 1.2, size: [0.95, 1.3], height: 0.3, sway: 0.28 },
+  },
+
+  // The waterfall at the river's source (scene/waterfall.js): stepped pools
+  // spilling down a rocky rise into the river, salmon leaping them
+  waterfall: {
+    steps: 3,
+    drop: 1.7, // height of each fall
+    start: 0.6, // the lowest lip stands this far upstream of the river's source...
+    run: 4.2, // ...and each lip above it this much further
+    channel: 2.9, // half the width of the stepped channel the water runs down
+    width: 5, // width of each falling sheet
+    hill: 8, // height of the rocky rise the falls come off
+    hillLength: 20, // how far upstream the rise runs
+    hillWidth: 20, // and how wide it is
+    glance: 0.4, // how far the camera turns toward the falls as it crosses the river
+    spray: 70, // spray droplets at the foot of the falls
+  },
+
+  // The water's look (scene/water.js); live in ?debug → Water
+  water: {
+    flowSpeed: 1.2, // how fast the river's current runs downstream (negative runs it upstream)
+    flowAngle: 30, // degrees: which way the lake's surface drifts
+    rippleScale: 1, // bigger = finer ripples and current lines
+    foamIntensity: 0.9,
+    baseColor: '#4E6E86', // muted slate blue
+    highlightColor: '#F4C29F', // warm light on the ripple crests
+    skyColor: '#FFE0B5', // what the water reflects at grazing angles (mixed with the live horizon)
+    follow: 0.5, // how far the highlight and reflection follow the time of day's sun and horizon
+    glow: 0.1, // the water's own glow, so it reads as lit water
   },
 
   // The lake beside the lookout: it wraps from the right of the tower round
@@ -262,10 +290,6 @@ export const config = {
     bank: 5, // the ground slopes down to the water over this distance
     margin: 1.5, // trees, rocks and grass stay this far back from the water
     cell: 1.5, // size of the water's facets (smaller = a smoother edge against the banks)
-    ripple: 0.06, // how far the facets rise and fall
-    rippleSpeed: 0.7,
-    reflect: 0.35, // how much of the sky's horizon color the water picks up
-    glint: 0.55, // strength of the sun's glints off the facets
     shoreGrass: 0.35, // meadow grass shrinks to this height at the water's edge, to open the view
     reeds: 1300, // high-tier count, along the shore
     lilyPads: 70,

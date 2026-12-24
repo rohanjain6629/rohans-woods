@@ -35,7 +35,7 @@ export function createTerrain(trail, meadow, palette) {
     const open = Math.min(Math.abs(x - s.x), Math.max(0, md));
     const rise = smoothstep(t.valleyStart, t.valleyEnd, open) * t.valleyRise;
     const calm = lerp(1, t.meadowHillScale, smoothstep(10, -10, md));
-    const off = s.y + hillHeight(x, z) * calm + meadow.hillAt(x, z) + rise;
+    const off = s.y + hillHeight(x, z) * calm + meadow.hillAt(x, z) + rise + lake.falls.rise(x, z);
 
     trail.nearest(x, z, near);
     let h;
@@ -55,6 +55,10 @@ export function createTerrain(trail, meadow, palette) {
       const brim = lake.level + 0.25;
       if (ld < 0) h = brim - (L.depth + 0.25) * smoothstep(0, -8, ld);
       else if (ld < L.bank) h = Math.max(lerp(brim, h, smoothstep(0, L.bank, ld)), ld < 3 ? lake.level + 0.12 : -Infinity);
+      // The waterfall's stepped channel, and the banks beside it
+      const bed = lake.falls.channel(x, z);
+      if (typeof bed === 'number') h = bed;
+      else if (bed) h = Math.max(h, bed.bank);
     }
     return h;
   }
