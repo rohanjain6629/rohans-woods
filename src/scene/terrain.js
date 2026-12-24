@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { config } from '../config.js';
 import { createRng, clamp, lerp, smoothstep, valueNoise } from '../utils/random.js';
 import { aspenWeight } from './zones.js';
-import { getGrainTexture } from './textures.js';
+import { createGroundMaterial } from './textures.js';
 
 // Rolling hills, before the trail flattens its own path through them.
 export function hillHeight(x, z) {
@@ -129,9 +129,9 @@ export function createTerrain(trail, meadow, palette) {
   const color = new THREE.Color();
   const other = new THREE.Color();
 
-  function faceColor(x, z) {
+  let grassy = 0; // how grassy the last faceColor() point is (0 = pine litter, 1 = grass), for the photo blend
+  function faceColor(x, z, fine) {
     const u = trail.sampleAtZ(z).u;
-    const fine = rng();
     const patch = valueNoise(x * 0.07, z * 0.07, 11);
 
     // Pine floor: dark green with patches of needle litter
@@ -141,11 +141,14 @@ export function createTerrain(trail, meadow, palette) {
 
     // Aspen grove: brighter grass
     other.copy(floorAspen).lerp(floorAspenLight, patch * 0.8 + fine * 0.16);
-    color.lerp(other, aspenWeight(u));
+    const aspen = aspenWeight(u);
+    color.lerp(other, aspen);
 
     // Meadow: golden-green, in broad drifts
     other.copy(meadowGrass).lerp(meadowGold, valueNoise(x * 0.04, z * 0.04, 23) * 0.85 + fine * 0.13);
-    color.lerp(other, smoothstep(12, -8, meadow.signedDist(x, z)));
+    const open = smoothstep(12, -8, meadow.signedDist(x, z));
+    color.lerp(other, open);
+    grassy = Math.max(aspen, open) * lerp(0.75, 1, patch);
 
     // A band of wet mud and sand at the water's edge
     const ld = lake.signedDist(x, z);
@@ -153,58 +156,50 @@ export function createTerrain(trail, meadow, palette) {
     return color;
   }
 
-  // Unshared vertices so every triangle gets its own flat color
-  const positions = new Float32Array(nx * nz * 18);
-  const colors = new Float32Array(nx * nz * 18);
-  const uvs = new Float32Array(nx * nz * 12);
-  let o = 0;
-  let ou = 0;
-
-  const push = (ix, iz) => {
-    const x = x0 + ix * dx;
-    const z = zMin + iz * dz;
-    positions[o] = x;
-    positions[o + 1] = heights[iz * (nx + 1) + ix];
-    positions[o + 2] = z;
-    // The face's own color, fading per vertex into the dirt verge beside the
-    // trail (per vertex, so the verge never shows up as square blocks)
-    const dirt = verges[iz * (nx + 1) + ix];
-    colors[o] = lerp(color.r, verge.r, dirt);
-    colors[o + 1] = lerp(color.g, verge.g, dirt);
-    colors[o + 2] = lerp(color.b, verge.b, dirt);
-    uvs[ou] = x * t.uvScale;
-    uvs[ou + 1] = z * t.uvScale;
-    o += 3;
-    ou += 2;
-  };
-
-  for (let iz = 0; iz < nz; iz++) {
-    for (let ix = 0; ix < nx; ix++) {
+  // Colors per grid point, blended smoothly across the triangles (the photo
+  // texture brings the fine detail), and the ground's true normals so it
+  // shades as rolling ground rather than facets
+  const count = (nx + 1) * (nz + 1);
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const blends = new Float32Array(count);
+  const normals = new Float32Array(count * 3);
+  const normal = new THREE.Vector3();
+  for (let iz = 0; iz <= nz; iz++) {
+    for (let ix = 0; ix <= nx; ix++) {
+      const i = iz * (nx + 1) + ix;
       const x = x0 + ix * dx;
       const z = zMin + iz * dz;
-
-      faceColor(x + dx / 3, z + dz / 3);
-      push(ix, iz);
-      push(ix, iz + 1);
-      push(ix + 1, iz);
-
-      faceColor(x + (dx * 2) / 3, z + (dz * 2) / 3);
-      push(ix + 1, iz);
-      push(ix, iz + 1);
-      push(ix + 1, iz + 1);
+      faceColor(x, z, rng());
+      // Fading into the dirt verge beside the trail
+      const dirt = verges[i];
+      positions.set([x, heights[i], z], i * 3);
+      colors.set([lerp(color.r, verge.r, dirt), lerp(color.g, verge.g, dirt), lerp(color.b, verge.b, dirt)], i * 3);
+      blends[i] = grassy * (1 - dirt);
+      normalAt(x, z, normal);
+      normals.set([normal.x, normal.y, normal.z], i * 3);
+    }
+  }
+  const indices = [];
+  for (let iz = 0; iz < nz; iz++) {
+    for (let ix = 0; ix < nx; ix++) {
+      const a = iz * (nx + 1) + ix;
+      const b = a + nx + 1;
+      // Same split as heightAt: (a, b, a + 1) then (a + 1, b, b + 1)
+      indices.push(a, b, a + 1, a + 1, b, b + 1);
     }
   }
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  geometry.computeVertexNormals();
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setAttribute('blend', new THREE.BufferAttribute(blends, 1));
+  geometry.setIndex(indices);
 
-  const mesh = new THREE.Mesh(
-    geometry,
-    new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, map: getGrainTexture() }),
-  );
+  const g = config.ground;
+  const mesh = new THREE.Mesh(geometry, createGroundMaterial({ a: 'ground-needles', b: 'ground-grass', scale: g.scale, detail: g.detail }));
+  mesh.receiveShadow = true;
 
   return { mesh, heightAt, normalAt, zMin, zMax, xMin: x0, xMax: -x0 };
 }
@@ -272,19 +267,16 @@ export function createTrailRibbon(trail, terrain, palette) {
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  geometry.setAttribute('blend', new THREE.BufferAttribute(new Float32Array(rows * across.length), 1));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
 
-  return new THREE.Mesh(
-    geometry,
-    new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      map: getGrainTexture(),
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    }),
-  );
+  const g = config.ground;
+  const material = createGroundMaterial({ a: 'ground-trail', scale: g.trailScale, detail: g.trailDetail });
+  Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 // Distant ridgeline: two layered low-poly silhouettes that follow the camera

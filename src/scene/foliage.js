@@ -13,7 +13,7 @@ const TAU = Math.PI * 2;
 // wildflowers along the trail's edges and off into the trees. Everything is
 // instanced; grass, ferns and flowers sway in a shared wind.
 
-const windUniforms = {
+export const windUniforms = {
   uTime: { value: 0 },
   uWind: { value: config.wind.strength },
 };
@@ -186,28 +186,13 @@ export function createFoliage(world, tier) {
   const n = (count) => Math.round(count * density);
   const blades = createBladeMaterial();
 
-  const grassBase = new THREE.Color(palette.grass).multiplyScalar(f.brightness);
-  const grassTip = new THREE.Color(palette.grassTip).multiplyScalar(f.brightness);
   const flowerColors = palette.flowers.map((hex) => new THREE.Color(hex));
   const gray = (min, max) => {
     const v = lerp(min, max, rng());
     return new THREE.Color(v, v, v);
   };
 
-  // --- Grass clumps along the trail's edges: short under the pines, tall in the aspens ---
-  const grass = [];
-  scatterAlongTrail(world, rng, { count: n(f.grass), minDist: 1.55, maxDist: 26, falloff: 2.2, avoidProps: false }, (s) => {
-    const aspen = aspenWeight(s.u);
-    const keep = rng() < lerp(0.75, 1, aspen);
-    const height = lerp(0.3, 0.6, rng()) * lerp(1, 1.8, aspen);
-    const width = lerp(0.9, 1.5, rng());
-    const value = lerp(0.6, 0.8, rng()) * lerp(1, 1.35, aspen);
-    if (keep) {
-      grass.push({ x: s.x, y: s.y - 0.03, z: s.z, sx: width, sy: height, sz: width, ry: rng() * TAU, color: new THREE.Color(value, value, value * 0.9) });
-    }
-  });
-  const tuft = buildTuft(createRng(config.seed, 'tuft'), { blades: 10, radius: 0.24, lean: 0.45, base: grassBase, tip: grassTip });
-  group.add(buildInstances(tuft, blades, grass));
+  // (The grass itself is scene/grass.js)
 
   // --- Wildflowers: sparse little clusters, one color each ---
   const flowers = [];

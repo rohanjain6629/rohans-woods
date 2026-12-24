@@ -127,6 +127,14 @@ export const config = {
     vergeStrength: 0.8,
   },
 
+  // Photo detail on the ground (public/textures/): repeats per unit, and how strongly it shows
+  ground: {
+    scale: 0.32, // forest floor: one repeat about every 3 units
+    detail: 0.85,
+    trailScale: 0.45,
+    trailDetail: 0.75,
+  },
+
   texture: {
     size: 128,
     grain: 0.24, // 0 = no grain, 1 = grain down to black
@@ -292,6 +300,26 @@ export const config = {
     flowerPatches: 34,
     flowersPerPatch: 44,
     brightness: 0.82, // grass is unlit, so this matches it to the lit ground
+  },
+
+  // The grass (scene/grass.js): high-tier tuft counts, scaled per tier by quality.density
+  grass: {
+    tuft: { blades: 10, segments: 4, radius: 0.3, width: 0.036, lean: 0.5 },
+    forest: 46000, // tufts beside the trail through the forest...
+    reach: 24, // ...out to this far from it
+    falloff: 1.7, // higher = more of them crowd the trail
+    underPines: 0.38, // share kept under the pines (the aspens get them all)
+    heightMin: 0.32,
+    heightMax: 0.72,
+    meadowNear: 17000, // meadow tufts near the trail...
+    meadowFar: 15000, // ...and across the clearing
+    meadowMin: 0.75,
+    meadowMax: 1.2,
+    rootDark: 0.68, // root color, as a share of the palette's grass color
+    tipBright: 1.2, // tip color, as a share of the palette's grass tip color
+    sheen: 0.35, // how much brighter the blades flash as a gust bows them
+    gust: 2.4, // how hard the gusts push, on top of the steady lean
+    chunk: 20, // tile size: tiles behind the camera or deep in the fog aren't drawn
   },
 
   wind: {

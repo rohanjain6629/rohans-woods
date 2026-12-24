@@ -25,3 +25,13 @@ Every model in `woods.glb` is **CC0 1.0** (public domain): free to use for anyth
 | q-wood-log | Wood Log | Quaternius | CC0 1.0 | https://poly.pizza/m/L4E32Wee6C |
 | ph-fern_02 | Fern 02 | Poly Haven | CC0 1.0 | https://polyhaven.com/a/fern_02 |
 | ph-dry_branches_medium_01 | Dry Branches Medium 01 | Poly Haven | CC0 1.0 | https://polyhaven.com/a/dry_branches_medium_01 |
+
+## Ground textures (`public/textures/`)
+
+All **CC0 1.0** from Poly Haven, resized to 512 px.
+
+| File | Texture | Source |
+|---|---|---|
+| ground-needles.jpg | Forest Leaves 04 | https://polyhaven.com/a/forest_leaves_04 |
+| ground-grass.jpg | Grass Ground | https://polyhaven.com/a/grass_ground |
+| ground-trail.jpg | Forest Ground 04 | https://polyhaven.com/a/forest_ground_04 |

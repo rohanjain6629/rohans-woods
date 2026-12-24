@@ -19,6 +19,8 @@ import { createForest } from './scene/trees/scatter.js';
 import { createUndergrowth } from './scene/undergrowth.js';
 import { bearClearings, createBears } from './scene/bears.js';
 import { createFoliage, updateWind } from './scene/foliage.js';
+import { createGrass } from './scene/grass.js';
+import { cullChunks, fogReach } from './scene/chunks.js';
 import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
 import { createPostFx } from './scene/postfx.js';
@@ -100,6 +102,7 @@ scene.add(
   forest.group,
   createUndergrowth(world, tier),
   createFoliage(world, tier),
+  createGrass(world, tier).group,
   createMeadowCover(world, tier),
   lake.group,
   stopProps.group,
@@ -376,6 +379,8 @@ renderer.setAnimationLoop((now) => {
   // The fog thins as the trail opens into the meadow
   const { density, meadowDensity, openStart, openEnd } = config.fog;
   scene.fog.density = lerp(density, meadowDensity, smoothstep(openStart, openEnd, progress));
+  // Tiles of grass and trees deep in the fog aren't drawn at all
+  cullChunks(rig.camera, fogReach(scene.fog.density));
 
   timeOfDay.update(progress / route.max);
   lake.update(time, scene.fog.color, sky.uniforms.topColor.value);
