@@ -75,7 +75,10 @@ rohans-woods/
     │   ├── textures.js        # procedural grain CanvasTexture + the shared flat-shaded material
     │   ├── meadow.js          # meadow clearing shape, lookout hill, swaying meadow grass + flower patches
     │   ├── undergrowth.js     # instanced rocks, boulders, fallen logs, stumps, dead snags
-    │   ├── foliage.js         # grass clumps, ferns, shrubs, wildflowers (instanced, wind-swayed)
+    │   ├── assets.js          # loads public/models/woods.glb; woodsMaterial / woodsParts for instancing it
+    │   ├── chunks.js          # tiled instancing + culling past the fog's reach
+    │   ├── grass.js           # the grass field: curved blades, root-to-tip ramp, patch tints, rolling gusts
+    │   ├── foliage.js         # wildflowers; model ferns, bushes, grass clumps, dry branches (code ferns/shrubs on low)
     │   ├── postfx.js          # EffectComposer: film grain + vignette
     │   ├── lightShafts.js     # god-ray planes
     │   ├── particles.js       # drifting leaves, dust motes
@@ -130,10 +133,12 @@ rohans-woods/
 
 ## Art direction (most important section)
 
-**Target look:** the Firewatch game. Stylized and low-poly, with flat colors, heavy atmospheric fog and strong color grading. Simple shapes with good color and atmosphere, not detailed models. Reference images are in `docs/references/` (local only).
+**Target look:** the Firewatch game, pushed richer (Rohan's December 2026 call): real branchy pines and birches, a dense windswept grass field like Zelda's, photo-textured ground, real sun shadows and a full middle layer of ferns, bushes and branches, all under heavy atmospheric fog and strong color grading. Reference images are in `docs/references/` (local only).
 
 **Hard rules**
-- **All art is made in code.** Build geometry from primitives and merged/instanced meshes. No downloaded models or textures unless Rohan adds them. (He added his headshot, `public/rohan.jpg`, for the trailhead board and the UI.) Never use actual Firewatch assets; they're inspiration only.
+- **Downloaded art is CC0 only, and credited.** Rohan approved free CC0 models and textures (December 2026). Everything downloaded is packed into `public/models/woods.glb` (Quaternius trees, bushes, grass, rocks, a log; Poly Haven's fern and dry branches) and `public/textures/` (Poly Haven ground photos), each listed with its source in `public/models/CREDITS.md`. Pack new models with glTF-Transform through `npx` (merge, dedup, 512 px WebP textures, meshopt) and add them to the credits. Candidates and the contact sheet (`scripts/contact-sheet.html`, `node scripts/sheet.mjs <group>`) live in the gitignored `docs/references/candidates/`. Everything else is still made in code. Never use actual Firewatch assets; they're inspiration only.
+- **Models near, code far:** within `config.trees.models.reach` of the trail the trees are the models; further out the cheap code-built pines and aspens remain, softened by fog. The low tier uses only the code-built forest and cover. Model materials are remade as the woods' Lambert (`woodsMaterial` in `scene/assets.js`), with cut-out leaves.
+- **Tiles:** grass, model trees and cover are instanced in tiles (`scene/chunks.js`); tiles behind the camera are frustum-culled and tiles past the fog's reach aren't drawn.
 - **Low-poly shapes, soft shading:** silhouettes stay low-poly, but big masses shade softly so the scene reads painterly rather than faceted (Rohan found the all-faceted look too geometric). Rocks, logs, props and the lookout stay `MeshLambertMaterial({ flatShading: true })` (`getFlatMaterial`). Tree canopies and trunks use `getSoftMaterial` with soft normals set in their builders (`softNormals` in `utils/geometry.js`: canopies shade as one rounded mass, trunks as round). The paws are welded and smooth-shaded with a warm rim light. Sunlight wraps round the dark side of every Lambert surface (`config.light.wrap`). Use vertex colors for variation, in big soft shapes: keep per-face color jitter to a few percent. The only texture maps allowed are procedural `CanvasTexture`s made in code (no image files).
 - **Texture everywhere. The forest must never look clean or empty.** Still flat-shaded and code-generated:
   - per-vertex / per-face color noise on ground, trunks, rocks and canopies;
@@ -142,7 +147,7 @@ rohans-woods/
   - instanced undergrowth off the trail: rocks, fallen logs, stumps, dead snags, ferns, shrubs, grass clumps, small wildflowers;
   - a subtle film-grain + vignette post pass with a split-tone color grade (`EffectComposer`; shadows cool, highlights warm, `config.post`), which `?debug` can switch off.
 - **Fog does the heavy lifting:** use `FogExp2`, with the fog color matched to the sky's horizon color, so distant trees dissolve into the sky. The depth and mood come from this.
-- **No real-time shadows.** Fake grounding with dark blob-shadow decals under trees and props.
+- **Real sun shadows on the high tier** (`config.shadows`): one shadow map in a box that follows the view, moved in whole texels so it doesn't shimmer. The model trees, bushes, rocks, props and bears cast; the ground, trail and grass receive. The medium and low tiers (and the far code trees) keep the dark blob-shadow decals.
 - **Sign text:** draw it onto a `CanvasTexture` (Alfa Slab One), not `TextGeometry`.
 
 **Palette ("golden morning" is the base; the day shifts around it, see below)**
@@ -229,7 +234,7 @@ Extra fields: the welcome stop carries `name`, `photo`, `facts` (shown on the tr
 ## Performance and accessibility
 
 - **Targets:** a steady 60fps on a recent laptop and 30+fps on a mid-range phone.
-- **Budget:** fewer than about 150 draw calls. Instance everything repeated. Cap pixel ratio by tier (high 2, medium 1.5, low 1).
+- **Budget:** about 750 draw calls on high (shadow pass included) and 400 on medium, at 60 fps on Rohan's laptop. Instance everything repeated, in tiles. Cap pixel ratio by tier (high 2, medium 1.5, low 1).
 - **Quality tiers** (`utils/quality.js`, detected from GPU and screen size, overridable with `?quality=low`): scale tree count, grass density, particle count and light shafts per tier. The post pass is antialiased less on medium and skipped on low. A governor in `renderer.js` steps the pixel ratio down (never back up) if most frames over a few seconds run under about 33 fps.
 - **`prefers-reduced-motion`** (or `?motion=reduced` / `?motion=full` to override): head bob, FOV kick and camera roll are off, the page doesn't scroll, and the run is replaced by a paper cross-fade from stop to stop. The stop card's button becomes "Next stop", `stepper.js` adds previous / next buttons, and the trail map still jumps anywhere. Cards fade in instead of sliding.
 - **Fast paths:** the welcome card says how to get around (`hint`), links straight to the résumé and LinkedIn (its `links`), and opens the ranger's logbook (`logbook`). Checkpoint 1 sits early (`t` 0.11) so the first achievement comes within a few seconds of scrolling. Links whose `href` is still `'TODO'` are left out everywhere until they have one.

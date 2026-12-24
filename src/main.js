@@ -21,6 +21,7 @@ import { bearClearings, createBears } from './scene/bears.js';
 import { createFoliage, updateWind } from './scene/foliage.js';
 import { createGrass } from './scene/grass.js';
 import { cullChunks, fogReach } from './scene/chunks.js';
+import { loadAssets } from './scene/assets.js';
 import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
 import { createPostFx } from './scene/postfx.js';
@@ -77,6 +78,12 @@ const sunLight = new THREE.DirectionalLight(palette.sunLight, config.light.sunIn
 sunLight.position.copy(sky.sunDirection);
 scene.add(hemiLight, sunLight);
 
+// The downloaded models (public/models/woods.glb). The low tier keeps the
+// code-built forest, and if the file can't load the woods still draw without it.
+const assets = tier === 'low' ? null : await loadAssets().catch((error) => (console.warn('models unavailable', error), null));
+// Real sun shadows: the top tier only (the others ground things with blob shadows)
+const shadows = tier === 'high' && config.shadows.enabled;
+
 // Everything that places things in the world shares this
 const trail = createTrail();
 const meadow = createMeadowShape(trail);
@@ -88,9 +95,10 @@ const endIndex = stops.findIndex((stop) => stop.type === 'end');
 const ascent = createLookoutAscent(trail, terrain, stopLayout.spots[endIndex]);
 const route = createRoute(trail, ascent);
 const journey = stops.map((stop) => (stop.type === 'end' ? { ...stop, t: route.max } : stop));
-const world = { trail, meadow, terrain, palette, ascent, keepClear: [...stopLayout.keepClear, ...bearClearings(trail)] };
+const world = { trail, meadow, terrain, palette, ascent, assets, shadows, keepClear: [...stopLayout.keepClear, ...bearClearings(trail)] };
 
 const forest = createForest(world, tier);
+const undergrowth = createUndergrowth(world, tier);
 const stopProps = createStops(stops, world, stopLayout);
 const shafts = createLightShafts(world, sky, tier);
 const particles = createParticles(world, tier);
@@ -100,7 +108,7 @@ scene.add(
   terrain.mesh,
   createTrailRibbon(trail, terrain, palette),
   forest.group,
-  createUndergrowth(world, tier),
+  undergrowth,
   createFoliage(world, tier),
   createGrass(world, tier).group,
   createMeadowCover(world, tier),
@@ -122,6 +130,20 @@ const gait = createGait(paws.paws);
 rig.camera.add(paws.group);
 scene.add(rig.camera);
 const renderer = createRenderer(document.getElementById('scene'), rig.camera, tier);
+if (shadows) {
+  const S = config.shadows;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(S.mapSize, S.mapSize);
+  Object.assign(sunLight.shadow.camera, { left: -S.radius, right: S.radius, top: S.radius, bottom: -S.radius, near: 1, far: S.distance * 2 });
+  sunLight.shadow.camera.updateProjectionMatrix();
+  sunLight.shadow.bias = S.bias;
+  sunLight.shadow.normalBias = S.normalBias;
+  scene.add(sunLight.target);
+  // Props, rocks and the bears cast shadows too (the trees set their own)
+  for (const object of [stopProps.group, bears.group, undergrowth]) object.traverse((o) => o.isMesh && (o.castShadow = true));
+}
 renderer.info.autoReset = false; // reset by hand so a frame's draw calls (all passes) can be read after it
 const postfx = quality.post ? createPostFx(renderer, scene, rig.camera, quality.samples) : null;
 const easing = createStopEasing(journey, route);
@@ -294,6 +316,20 @@ if (debug || import.meta.env.DEV) {
     place: (u) => scroll.place(u) };
 }
 
+// The shadow map covers a box around the view: centered a little ahead of the
+// camera and moved in whole shadow texels, so the shadows don't shimmer as it follows
+const sunAim = new THREE.Vector3();
+const sunAhead = new THREE.Vector3();
+function followSun() {
+  const S = config.shadows;
+  const texel = (S.radius * 2) / S.mapSize;
+  rig.camera.getWorldDirection(sunAhead).setY(0).normalize();
+  sunAim.copy(rig.camera.position).addScaledVector(sunAhead, S.ahead);
+  sunAim.set(Math.round(sunAim.x / texel) * texel, Math.round(sunAim.y / texel) * texel, Math.round(sunAim.z / texel) * texel);
+  sunLight.target.position.copy(sunAim);
+  sunLight.position.copy(sky.sunDirection).normalize().multiplyScalar(S.distance).add(sunAim);
+}
+
 let peek = null;
 const facing = new THREE.Vector3();
 let lastYaw = 0;
@@ -383,6 +419,7 @@ renderer.setAnimationLoop((now) => {
   cullChunks(rig.camera, fogReach(scene.fog.density));
 
   timeOfDay.update(progress / route.max);
+  if (shadows) followSun();
   lake.update(time, scene.fog.color, sky.uniforms.topColor.value);
   bears.update(dt, time);
   ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside });

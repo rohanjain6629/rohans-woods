@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { config } from '../../config.js';
 import { createRng, lerp } from '../../utils/random.js';
-import { buildInstances } from '../../utils/geometry.js';
+import { buildChunked } from '../chunks.js';
+import { woodsParts } from '../assets.js';
 import { aspenWeight, treeDensity } from '../zones.js';
 import { getSoftMaterial } from '../textures.js';
 import { buildPineGeometry } from './pine.js';
@@ -71,13 +72,22 @@ export function scatterRing(world, rng, { count, width, minDist, falloff = 1.4 }
 }
 
 // Every tree: pines and aspens by zone along the trail, the treeline ringing
-// the meadow, the meadow's lone trees, and a blob shadow under each.
+// the meadow, the meadow's lone trees, and a blob shadow under the far ones.
+//
+// Near the trail the trees are the downloaded models (world.assets: Quaternius
+// pines and birches, plus a few leafy and autumn trees for color); further out,
+// where the fog softens them, the cheap code-built trees take over. Everything
+// is tiled (chunks.js) so only what's near and ahead is drawn. With real
+// shadows on (world.shadows), the near trees cast them.
 export function createForest(world, tier) {
-  const { terrain, meadow, palette } = world;
+  const { terrain, meadow, palette, assets } = world;
   const t = config.trees;
+  const m = t.models;
   const rng = createRng(config.seed, 'trees');
   const group = new THREE.Group();
+  const useModels = Boolean(assets) && tier !== 'low';
 
+  // Code-built species (the far trees, and everything on the low tier)
   const species = {
     pine: { cfg: t.pine, build: buildPineGeometry },
     aspen: { cfg: t.aspen, build: buildAspenGeometry },
@@ -91,23 +101,51 @@ export function createForest(world, tier) {
     }
   }
 
-  const shadows = [];
+  // Model species: each a list of models in the pack, and the height range to scale them to
+  const modelKinds = {
+    pine: { names: m.pines, height: [t.pine.heightMin, t.pine.heightMax] },
+    aspen: { names: m.aspens, height: [t.aspen.heightMin, t.aspen.heightMax] },
+    leafy: { names: m.leafy, height: m.leafyHeight },
+    autumn: { names: m.autumn, height: m.autumnHeight },
+  };
+  const modelLists = new Map(); // model name -> instances
 
-  function plant(kind, x, z, scale) {
+  const shadows = [];
+  const tintColor = (spread = 1) => {
+    const value = lerp(0.82, 1.12, rng());
+    const warmth = (rng() - 0.5) * 0.14 * spread;
+    return new THREE.Color(value * (1 + warmth), value, value * (1 - warmth));
+  };
+
+  function plantCode(kind, x, z, scale) {
     const sp = species[kind];
     const y = terrain.heightAt(x, z);
     const variant = Math.floor(rng() * t.variants);
-    const value = lerp(0.82, 1.12, rng());
-    const warmth = (rng() - 0.5) * 0.14;
-    sp.lists[variant].push({
-      x,
-      y: y - 0.15,
-      z,
-      s: scale,
-      ry: rng() * TAU,
-      color: new THREE.Color(value * (1 + warmth), value, value * (1 - warmth)),
-    });
+    sp.lists[variant].push({ x, y: y - 0.15, z, s: scale, ry: rng() * TAU, color: tintColor() });
     shadows.push({ x, z, radius: sp.cfg.shadow * scale * lerp(0.85, 1.15, rng()) });
+  }
+
+  function plantModel(kind, x, z, scale) {
+    const k = modelKinds[kind];
+    const name = k.names[Math.floor(rng() * k.names.length)];
+    const model = assets.get(name);
+    if (!model) return;
+    const height = lerp(k.height[0], k.height[1], rng()) * scale;
+    const s = height / model.size.y;
+    if (!modelLists.has(name)) modelLists.set(name, []);
+    modelLists.get(name).push({ x, y: terrain.heightAt(x, z) - 0.1, z, s, ry: rng() * TAU, color: tintColor(0.6).multiplyScalar(m.brightness) });
+    if (!world.shadows) shadows.push({ x, z, radius: (kind === 'aspen' ? t.aspen.shadow : t.pine.shadow) * scale * lerp(0.85, 1.15, rng()) });
+  }
+
+  // Near the trail a model, further out a code tree. Some near pines become
+  // leafy or autumn trees, for color.
+  function plant(kind, x, z, scale, dist) {
+    if (!useModels || dist > m.reach) return plantCode(kind, x, z, scale);
+    let modelKind = kind;
+    const roll = rng();
+    if (kind === 'pine' && roll < m.leafyShare) modelKind = 'leafy';
+    else if (roll > 1 - m.autumnShare) modelKind = 'autumn';
+    plantModel(modelKind, x, z, scale);
   }
 
   const sizeOf = (kind) => lerp(species[kind].cfg.scaleMin, species[kind].cfg.scaleMax, rng());
@@ -125,35 +163,42 @@ export function createForest(world, tier) {
       const kind = rng() < aspenWeight(s.u) ? 'aspen' : 'pine';
       // Pines right beside the trail roof it over with their lowest boughs: keep fewer
       const roofs = kind === 'pine' && s.dist < t.corridor + 3 && rng() > t.pine.nearThin;
-      if (keep && !roofs) plant(kind, s.x, s.z, sizeOf(kind));
+      if (keep && !roofs) plant(kind, s.x, s.z, sizeOf(kind), s.dist);
     },
   );
 
-  // The meadow's treeline, left thinner on the side the trail comes in from
+  // The meadow's treeline, left thinner on the side the trail comes in from.
+  // Seen across the open meadow, the inner edge of it is near enough for models.
   const entryZ = meadow.center.z + config.meadow.radius * 0.7;
   scatterRing(world, rng, { count: ringCount, width: config.meadow.treelineWidth, minDist: t.corridor }, (s) => {
     const keep = s.z < entryZ || rng() < 0.4;
     const kind = rng() < t.ringAspens ? 'aspen' : 'pine';
-    if (keep) plant(kind, s.x, s.z, sizeOf(kind) * 1.1);
+    const inner = meadow.signedDist(s.x, s.z) < m.ringDepth;
+    if (keep) plant(kind, s.x, s.z, sizeOf(kind) * 1.1, inner ? 0 : Infinity);
   });
 
   // Lone trees out in the meadow
   for (const lone of config.meadow.loneTrees) {
-    plant(lone.kind, meadow.center.x + lone.dx, meadow.center.z + lone.dz, lone.scale);
+    plant(lone.kind, meadow.center.x + lone.dx, meadow.center.z + lone.dz, lone.scale, 0);
   }
 
   const material = getSoftMaterial();
   for (const sp of Object.values(species)) {
-    sp.geometries.forEach((geometry, v) => group.add(buildInstances(geometry, material, sp.lists[v])));
+    sp.geometries.forEach((geometry, v) => group.add(buildChunked([{ geometry, material }], sp.lists[v], { size: m.chunk })));
+  }
+  let modelCount = 0;
+  for (const [name, list] of modelLists) {
+    modelCount += list.length;
+    group.add(buildChunked(woodsParts(assets.get(name)), list, { size: m.chunk, castShadow: Boolean(world.shadows) }));
   }
 
   const blobs = createBlobShadows(terrain, shadows, palette);
   group.add(blobs);
 
-  return { group, blobMaterial: blobs.material, count: shadows.length };
+  return { group, blobMaterial: blobs.material, count: shadows.length, models: modelCount };
 }
 
-// Blob shadows: there are no real-time shadows, so a soft dark decal grounds
+// Blob shadows: where there are no real-time shadows, a soft dark decal grounds
 // each tree. Every decal is draped on the ground mesh and fades out at its
 // rim; all of them share one geometry and one draw call.
 function createBlobShadows(terrain, shadows, palette) {

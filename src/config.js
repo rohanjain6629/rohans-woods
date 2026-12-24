@@ -179,6 +179,17 @@ export const config = {
     far: { height: 78, variation: 44, fade: 0.76 },
   },
 
+  // Real sun shadows (high tier only): one shadow map following the camera (PCF filtered)
+  shadows: {
+    enabled: true,
+    mapSize: 2048,
+    radius: 42, // half the width of the shadowed box around the view
+    ahead: 26, // the box is centered this far ahead of the camera
+    distance: 120, // the shadow camera sits this far back along the sun's direction
+    bias: -0.0004,
+    normalBias: 0.05,
+  },
+
   light: {
     hemiIntensity: 2.1,
     sunIntensity: 2.4,
@@ -244,6 +255,21 @@ export const config = {
     ringShare: 0.3, // share of the tree budget spent on the meadow's treeline
     ringAspens: 0.2,
     variants: 3, // distinct geometries per species
+    // The downloaded trees (public/models/woods.glb), used near the trail on the medium and high tiers
+    models: {
+      reach: 38, // trees closer than this to the trail are models; further out, the code-built ones
+      ringDepth: 18, // ...and the meadow's treeline is models this deep from its inner edge
+      pines: ['Pine_4', 'Pine_2', 'Pine_5'],
+      aspens: ['BirchTree_1', 'BirchTree_2', 'BirchTree_3', 'BirchTree_4', 'BirchTree_5'],
+      leafy: ['CommonTree_2', 'CommonTree_4'],
+      autumn: ['CommonTree_Autumn_2'],
+      leafyShare: 0.08, // share of near pines that are leafy trees instead
+      autumnShare: 0.05, // ...and of near trees that are autumn trees
+      leafyHeight: [8, 12],
+      autumnHeight: [6, 9],
+      brightness: 1, // instance color multiplier for the model trees
+      chunk: 48, // tile size
+    },
     shadowOpacity: 0.42,
     pine: {
       heightMin: 11,
@@ -287,6 +313,27 @@ export const config = {
     logs: 50,
     stumps: 64,
     snags: 42,
+    rockModels: ['Environment_Rock_4', 'Resource_Rock_1', 'Resource_Rock_2', 'Rock_Medium_3', 'Rock_Moss_3'],
+    logModels: ['WoodLog'],
+  },
+
+  // Downloaded ground cover (scene/foliage.js addModelCover), medium and high tiers. High-tier counts.
+  cover: {
+    ferns: 2600,
+    fernModels: ['fern_02_a', 'fern_02_b', 'fern_02_c', 'fern_02_d'],
+    fernSize: [2.2, 3.6], // scale on the models (about 0.4 tall as they come)
+    bushes: 700,
+    bushModels: ['Bush', 'Bush_Flowers', 'Plant_1', 'Plant_2', 'Plant_Flowers'],
+    bushSize: [0.8, 1.8],
+    clumps: 2200, // tall and dry grass clumps along the trail's edges
+    tallModels: ['Grass_Common_Tall'],
+    dryModels: ['Grass_Wispy_Short'],
+    clumpSize: [0.28, 0.6],
+    tallTint: 0.72, // the tall grass model is a vivid green: tone it toward the field
+    branches: 380,
+    branchModels: ['dry_branches_medium_01_a', 'dry_branches_medium_01_b', 'dry_branches_medium_01_c'],
+    branchSize: [1.8, 3.2],
+    chunk: 44, // tile size for all of the cover
   },
 
   // Soft undergrowth and meadow cover (high-tier counts)
@@ -319,7 +366,7 @@ export const config = {
     tipBright: 1.2, // tip color, as a share of the palette's grass tip color
     sheen: 0.35, // how much brighter the blades flash as a gust bows them
     gust: 2.4, // how hard the gusts push, on top of the steady lean
-    chunk: 20, // tile size: tiles behind the camera or deep in the fog aren't drawn
+    chunk: 28, // tile size: tiles behind the camera or deep in the fog aren't drawn
   },
 
   wind: {

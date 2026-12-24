@@ -30,6 +30,30 @@ function dequantize(source) {
   return geometry;
 }
 
+// The pack's materials, remade as the woods' own Lambert (so they take the
+// wrapped sunlight, fog and time of day like everything else). Leaves are cut
+// out (alpha test) rather than blended, so thousands of instances sort and
+// cast shadows correctly.
+const lamberts = new Map();
+export function woodsMaterial(source) {
+  if (lamberts.has(source)) return lamberts.get(source);
+  const cutout = source.transparent || source.alphaTest > 0 || source.userData.cutout;
+  const material = new THREE.MeshLambertMaterial({
+    map: source.map ?? null,
+    color: source.color.clone(),
+    alphaTest: cutout ? 0.5 : 0,
+    side: THREE.DoubleSide,
+  });
+  material.name = source.name;
+  lamberts.set(source, material);
+  return material;
+}
+
+// A model's parts with woods materials, ready for buildChunked
+export function woodsParts(model) {
+  return model.parts.map(({ geometry, material }) => ({ geometry, material: woodsMaterial(material) }));
+}
+
 export function loadAssets(url = '/models/woods.glb') {
   pending ??= (async () => {
     const loader = new GLTFLoader();

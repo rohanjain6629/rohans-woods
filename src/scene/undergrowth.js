@@ -3,6 +3,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
 import { createRng, hash2, lerp } from '../utils/random.js';
 import { buildInstances, displace, hashPoint, paint, prepare, scaleUv } from '../utils/geometry.js';
+import { buildChunked } from './chunks.js';
+import { woodsParts } from './assets.js';
 import { getFlatMaterial } from './textures.js';
 import { scatterAlongTrail, scatterInMeadow } from './trees/scatter.js';
 
@@ -147,7 +149,24 @@ export function createUndergrowth(world, tier) {
   scatterInMeadow(world, rng, { count: n(u.boulders), minDist: 6 }, (s) => {
     addRock(s, Math.min(lerp(1.2, 3.2, rng() ** 1.5), (s.dist - 2.5) * 0.6), 1.35);
   });
-  group.add(buildInstances(buildRock(palette, 7), material, rocks));
+  // The downloaded rocks and logs where there are models (not on the low tier)
+  const models = world.assets && tier !== 'low' ? world.assets : null;
+  // Spread items over models, scaling each so `size(item)` is its height (or length, for logs)
+  const asModels = (names, items, size, along = 'y') => {
+    const list = names.map((name) => models.get(name)).filter(Boolean);
+    const lists = list.map(() => []);
+    for (const item of items) {
+      const k = Math.floor(rng() * list.length);
+      const model = list[k];
+      const native = along === 'y' ? model.size.y : Math.max(model.size.x, model.size.z);
+      const f = size(item) / native;
+      const jitter = (axis) => (item[axis] / (item.sy || 1)) ** 0.5;
+      lists[k].push({ ...item, sx: f * jitter('sx'), sy: f, sz: f * jitter('sz') });
+    }
+    list.forEach((model, k) => group.add(buildChunked(woodsParts(model), lists[k], { size: 48, castShadow: Boolean(world.shadows) })));
+  };
+  if (models) asModels(config.undergrowth.rockModels, rocks, (r) => r.sy * 0.9);
+  else group.add(buildInstances(buildRock(palette, 7), material, rocks));
 
   // Fallen logs: far enough out that neither end reaches the trail
   const logs = [];
@@ -155,7 +174,8 @@ export function createUndergrowth(world, tier) {
     const thickness = lerp(0.8, 1.4, rng());
     logs.push({ x: s.x, y: s.y, z: s.z, sx: lerp(4, 7.5, rng()), sy: thickness, sz: thickness, ry: rng() * TAU, color: tint() });
   });
-  group.add(buildInstances(buildLog(palette, 11), material, logs));
+  if (models) asModels(config.undergrowth.logModels, logs.map((l) => ({ ...l, sy: l.sx, sx: l.sx, sz: l.sx })), (l) => l.sy, 'length');
+  else group.add(buildInstances(buildLog(palette, 11), material, logs));
 
   const stumps = [];
   scatterAlongTrail(world, rng, { count: n(u.stumps), minDist: 5, maxDist: 38, falloff: 1.4 }, (s) => {

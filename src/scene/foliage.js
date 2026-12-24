@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../config.js';
-import { createRng, hash2, lerp, smoothstep } from '../utils/random.js';
+import { createRng, hash2, lerp, smoothstep, valueNoise } from '../utils/random.js';
 import { buildInstances, displace, fromTriangles, hashPoint, paint, prepare } from '../utils/geometry.js';
 import { aspenWeight } from './zones.js';
 import { getFlatMaterial } from './textures.js';
 import { scatterAlongTrail } from './trees/scatter.js';
+import { buildChunked } from './chunks.js';
+import { woodsParts } from './assets.js';
 
 const TAU = Math.PI * 2;
 
@@ -203,6 +205,11 @@ export function createFoliage(world, tier) {
   });
   group.add(buildInstances(buildFlowers(createRng(config.seed, 'flowers'), palette), blades, flowers));
 
+  if (world.assets && tier !== 'low') {
+    addModelCover(world, rng, group, n);
+    return group;
+  }
+
   // --- Ferns ---
   const ferns = [];
   scatterAlongTrail(world, rng, { count: n(f.ferns), minDist: 2.1, maxDist: 26, falloff: 2 }, (s) => {
@@ -220,6 +227,70 @@ export function createFoliage(world, tier) {
   group.add(buildInstances(buildShrub(createRng(config.seed, 'shrub'), palette), getFlatMaterial(), shrubs));
 
   return group;
+}
+
+// The downloaded ground cover (public/models/woods.glb): fern beds, bushes and
+// leafy plants, tall and dry grass clumps at the trail's sunny edges, and dry
+// branches on the forest floor. Each list is spread across its models.
+function addModelCover(world, rng, group, n) {
+  const { assets } = world;
+  const c = config.cover;
+  const value = (min, max, warm = 0) => {
+    const v = lerp(min, max, rng());
+    return new THREE.Color(v * (1 + warm), v, v * (1 - warm));
+  };
+  const swayed = new Set();
+
+  function place(names, items, { sway = false, shadow = false } = {}) {
+    const models = names.map((name) => assets.get(name)).filter(Boolean);
+    if (!models.length) return;
+    const lists = models.map(() => []);
+    for (const item of items) lists[Math.floor(rng() * models.length)].push(item);
+    models.forEach((model, i) => {
+      const parts = woodsParts(model);
+      if (sway) for (const part of parts) if (!swayed.has(part.material)) (swaying(part.material), swayed.add(part.material));
+      group.add(buildChunked(parts, lists[i], { size: c.chunk, castShadow: shadow && world.shadows }));
+    });
+  }
+
+  // Fern beds: in drifts under the trees, thickest among the pines
+  const ferns = [];
+  scatterAlongTrail(world, rng, { count: n(c.ferns), minDist: 2, maxDist: 28, falloff: 1.8 }, (s) => {
+    const drift = valueNoise(s.x * 0.08, s.z * 0.08, 91);
+    if (rng() > lerp(0.25, 1, drift) * lerp(1, 0.55, aspenWeight(s.u))) return;
+    ferns.push({ x: s.x, y: s.y - 0.02, z: s.z, s: lerp(c.fernSize[0], c.fernSize[1], rng()), ry: rng() * TAU, color: value(0.95, 1.3) });
+  });
+  place(c.fernModels, ferns, { sway: true });
+
+  // Bushes and leafy plants: the middle layer between the trees
+  const bushes = [];
+  scatterAlongTrail(world, rng, { count: n(c.bushes), minDist: 2.8, maxDist: 36, falloff: 1.5 }, (s) => {
+    const size = lerp(c.bushSize[0], c.bushSize[1], rng());
+    bushes.push({ x: s.x, y: s.y - 0.05, z: s.z, sx: size, sy: size * lerp(0.85, 1.2, rng()), sz: size, ry: rng() * TAU, color: value(0.85, 1.1, 0.04) });
+  });
+  place(c.bushModels, bushes, { shadow: true });
+
+  // Tall green grass clumps, and dry yellow wisps on the sunny edges
+  const tall = [];
+  const dry = [];
+  scatterAlongTrail(world, rng, { count: n(c.clumps), minDist: 2, maxDist: 16, falloff: 1.6, where: 'any', avoidProps: false }, (s) => {
+    const sunny = Math.max(aspenWeight(s.u), smoothstep(10, -10, world.meadow.signedDist(s.x, s.z)));
+    const size = lerp(c.clumpSize[0], c.clumpSize[1], rng()) * lerp(0.7, 1, smoothstep(2, 5, s.dist));
+    const item = { x: s.x, y: s.y - 0.03, z: s.z, s: size, ry: rng() * TAU, color: value(0.9, 1.15) };
+    // In the meadow they're all dry; elsewhere more of them the sunnier it is
+    if (world.meadow.signedDist(s.x, s.z) < 0 || rng() < lerp(0.25, 0.65, sunny)) dry.push(item);
+    else tall.push({ ...item, color: item.color.multiplyScalar(c.tallTint) });
+  });
+  place(c.tallModels, tall, { sway: true });
+  place(c.dryModels, dry, { sway: true });
+
+  // Dry branches on the forest floor
+  const branches = [];
+  scatterAlongTrail(world, rng, { count: n(c.branches), minDist: 1.8, maxDist: 24, falloff: 1.5 }, (s) => {
+    const size = lerp(c.branchSize[0], c.branchSize[1], rng());
+    branches.push({ x: s.x, y: s.y + 0.01, z: s.z, s: size, ry: rng() * TAU, color: value(0.8, 1.05) });
+  });
+  place(c.branchModels, branches);
 }
 
 // Advance the wind. Call once per frame.
