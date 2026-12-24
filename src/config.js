@@ -455,8 +455,14 @@ export const config = {
       { distance: 388.5, offset: -6, size: 1.35 },
       { distance: 384.5, offset: -6.4, size: 1.1 },
     ],
-    perBush: 140,
-    color: '#C62F3D',
+    clumps: 74, // leaf clumps per bush...
+    leaves: 11, // ...and leaves in each
+    bunches: 11, // bunches of fruit
+    leafDeep: '#8C9A2E',
+    leafLight: '#EEEC72',
+    wood: '#8A7442',
+    fruit: '#D2341C',
+    fruitLight: '#F08A2C',
   },
 
   // Low mist banks between the trees (scene/mist.js); high-tier count
