@@ -43,24 +43,29 @@ export function createMeadowShape(trail) {
 }
 
 // The lake's shoreline: a few round pools melted together, roughened with
-// noise, and kept back from the tower and the trail.
+// noise, and kept back from the tower and the trail. A river leaves the first
+// pool and runs across the trail (config.river), so the water shape is the
+// pools and the river's channel melted together the same way.
 function createLakeShape(trail, lookout) {
   const l = config.lake;
   const pools = l.pools.map(([dx, dz, r]) => ({ x: lookout.x + dx, z: lookout.z + dz, r }));
   const k = l.blend;
+  const river = createRiver(trail, pools[0]);
+
+  const smin = (a, b, blend) => {
+    const h = Math.max(blend - Math.abs(a - b), 0) / blend;
+    return Math.min(a, b) - h * h * blend * 0.25;
+  };
 
   // Distance to the shore: negative over the water, positive on land
   function signedDist(x, z) {
     let d = Infinity;
-    for (const p of pools) {
-      const di = Math.hypot(x - p.x, z - p.z) - p.r;
-      // Smooth minimum, so the pools join without a crease
-      const h = Math.max(k - Math.abs(d - di), 0) / k;
-      d = Math.min(d, di) - h * h * k * 0.25;
-    }
+    for (const p of pools) d = smin(d, Math.hypot(x - p.x, z - p.z) - p.r, k);
     d += (valueNoise(x * 0.06, z * 0.06, 41) - 0.5) * l.wobble;
-    d = Math.max(d, l.towerClear - Math.hypot(x - lookout.x, z - lookout.z));
     if (d < l.trailClear) d = Math.max(d, l.trailClear - trail.clearance(x, z));
+    // The river is allowed across the trail: that's the crossing
+    d = smin(d, river.dist(x, z), 4);
+    d = Math.max(d, l.towerClear - Math.hypot(x - lookout.x, z - lookout.z));
     return d;
   }
 
@@ -71,11 +76,77 @@ function createLakeShape(trail, lookout) {
       zMin: Math.min(b.zMin, p.z - p.r - 8),
       zMax: Math.max(b.zMax, p.z + p.r + 8),
     }),
-    { xMin: Infinity, xMax: -Infinity, zMin: Infinity, zMax: -Infinity },
+    { ...river.bounds },
   );
 
   // level: the water's height, set by the terrain once it knows the ground
-  return { pools, signedDist, bounds, level: 0 };
+  return { pools, river, signedDist, bounds, level: 0 };
+}
+
+// The river's channel: a smooth curve through config.river.path (given across
+// and along the trail from the crossing), starting at the lake's first pool.
+// dist(x, z) is the distance to its bank (negative in the water).
+function createRiver(trail, pool) {
+  const r = config.river;
+  const u = trail.sampleAtZ(-r.distance).u; // the trail runs down -z, so distance d is z = -d
+  const cross = trail.curve.getPointAt(u);
+  const along = trail.curve.getTangentAt(u).setY(0).normalize();
+  const side = new THREE.Vector3(-along.z, 0, along.x);
+  // "Right of the trail" is whichever side the lake is on
+  if ((pool.x - cross.x) * side.x + (pool.z - cross.z) * side.z < 0) side.negate();
+
+  const points = [new THREE.Vector3(pool.x, 0, pool.z)];
+  for (const [s, a] of r.path) points.push(cross.clone().addScaledVector(side, s).addScaledVector(along, a).setY(0));
+  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal');
+  const samples = curve.getSpacedPoints(220);
+  const n = samples.length - 1;
+  // Half the width along its length: full most of the way, narrowing at its source
+  const half = samples.map((_, i) => (r.width / 2) * lerp(1, 0.25, smoothstep(1 - r.taper, 1, i / n)));
+
+  const bounds = { xMin: Infinity, xMax: -Infinity, zMin: Infinity, zMax: -Infinity };
+  for (const p of samples) {
+    bounds.xMin = Math.min(bounds.xMin, p.x - r.width - 10);
+    bounds.xMax = Math.max(bounds.xMax, p.x + r.width + 10);
+    bounds.zMin = Math.min(bounds.zMin, p.z - r.width - 10);
+    bounds.zMax = Math.max(bounds.zMax, p.z + r.width + 10);
+  }
+
+  // A lookup grid: each cell lists the segments that pass within REACH of it,
+  // so a distance check only looks at a few. Beyond REACH it reports REACH.
+  const CELL = 6;
+  const REACH = 20;
+  const cols = Math.ceil((bounds.xMax - bounds.xMin) / CELL) + 1;
+  const rows = Math.ceil((bounds.zMax - bounds.zMin) / CELL) + 1;
+  const grid = Array.from({ length: cols * rows }, () => []);
+  for (let i = 0; i < n; i++) {
+    const a = samples[i];
+    const b = samples[i + 1];
+    const pad = REACH + half[i] + CELL;
+    const c0 = Math.max(0, Math.floor((Math.min(a.x, b.x) - pad - bounds.xMin) / CELL));
+    const c1 = Math.min(cols - 1, Math.floor((Math.max(a.x, b.x) + pad - bounds.xMin) / CELL));
+    const r0 = Math.max(0, Math.floor((Math.min(a.z, b.z) - pad - bounds.zMin) / CELL));
+    const r1 = Math.min(rows - 1, Math.floor((Math.max(a.z, b.z) + pad - bounds.zMin) / CELL));
+    for (let row = r0; row <= r1; row++) for (let col = c0; col <= c1; col++) grid[row * cols + col].push(i);
+  }
+
+  function dist(x, z) {
+    if (x < bounds.xMin || x > bounds.xMax || z < bounds.zMin || z > bounds.zMax) return REACH;
+    const cell = grid[Math.floor((z - bounds.zMin) / CELL) * cols + Math.floor((x - bounds.xMin) / CELL)];
+    if (!cell.length) return REACH;
+    let best = REACH;
+    for (const i of cell) {
+      const a = samples[i];
+      const b = samples[i + 1];
+      const ex = b.x - a.x;
+      const ez = b.z - a.z;
+      const t = Math.min(1, Math.max(0, ((x - a.x) * ex + (z - a.z) * ez) / (ex * ex + ez * ez)));
+      const d = Math.hypot(x - a.x - ex * t, z - a.z - ez * t) - lerp(half[i], half[i + 1], t);
+      if (d < best) best = d;
+    }
+    return Math.min(REACH, best + (valueNoise(x * 0.2, z * 0.2, 43) - 0.5) * r.wobble);
+  }
+
+  return { dist, bounds, u, cross, along, side, curve };
 }
 
 // The clearing's wildflower patches, each a loose drift of one color.

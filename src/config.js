@@ -97,9 +97,10 @@ export const config = {
       [293, -5.5, 0.2],
       [321, 3, 1.6],
       [345, -2.5, 3.0], // the crest: the meadow opens beyond it
-      [371, 1.5, 1.2],
-      [398, 3, 0.5],
-      [420, 0, 2.0], // foot of the lookout hill
+      [364, 1.5, 0.8],
+      [378, 2.2, -1.1], // the river crossing: the trail dips down to the water and climbs out
+      [392, 1.5, 0.3],
+      [404, 0, 1.8], // foot of the lookout hill
     ],
     width: 2.6,
     ribbonSegments: 1200,
@@ -112,7 +113,7 @@ export const config = {
     width: 440,
     marginStart: 80, // ground behind the trailhead
     marginEnd: 175, // ground beyond the end of the trail
-    cellSize: 3,
+    cellSize: 2, // ground grid spacing: smaller = smoother banks along the water
     hillHeight: 2.6,
     hillScale: 0.035,
     meadowHillScale: 0.45, // the meadow floor is calmer than the forest floor
@@ -220,6 +221,28 @@ export const config = {
     ],
   },
 
+  // The river: it leaves the lake, runs across the trail just before the lookout
+  // hill (crossed on stepping stones), and winds off into the trees on the left.
+  // path: [to the right of the trail, along the trail] from the crossing point,
+  // starting at the lake's first pool.
+  river: {
+    distance: 378, // where along the trail it crosses (match the dip in trail.points)
+    below: 0.32, // the water sits this far below the trail at the crossing (the lake shares its level; banks are raised to suit)
+    width: 6, // across the water
+    path: [
+      [11, -1],
+      [0, 0],
+      [-13, 2],
+      [-34, -2],
+      [-58, 3],
+      [-84, -1],
+      [-110, 2],
+    ],
+    taper: 0.3, // the last share of its length narrows toward its source in the trees
+    wobble: 1.2, // how ragged its banks are
+    stones: { spacing: 1.2, size: [0.95, 1.3], height: 0.3, sway: 0.28 },
+  },
+
   // The lake beside the lookout: it wraps from the right of the tower round
   // behind it, so from the cab the tower looks out over water
   lake: {
@@ -238,7 +261,7 @@ export const config = {
     depth: 2.6,
     bank: 5, // the ground slopes down to the water over this distance
     margin: 1.5, // trees, rocks and grass stay this far back from the water
-    cell: 2.4, // size of the water's facets
+    cell: 1.5, // size of the water's facets (smaller = a smoother edge against the banks)
     ripple: 0.06, // how far the facets rise and fall
     rippleSpeed: 0.7,
     reflect: 0.35, // how much of the sky's horizon color the water picks up
@@ -419,7 +442,7 @@ export const config = {
   stops: {
     sideOffset: 3.4, // how far off the trail center a stop prop stands
     ahead: 10, // props stand this far past their stop so the camera faces them
-    lookoutDistance: 24, // tower stands this far past the end of the trail
+    lookoutDistance: 20, // tower stands this far past the end of the trail
     slowZone: 18, // the camera turns toward a stop's prop over this distance; a stop re-arms once the bear is this far clear
     openRange: 1.5, // the stop card opens within this distance of a stop
     lookStrength: 0.65, // how far the camera turns toward the stop's prop

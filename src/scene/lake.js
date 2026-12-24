@@ -3,6 +3,8 @@ import { config } from '../config.js';
 import { createRng, lerp, smoothstep, valueNoise } from '../utils/random.js';
 import { buildInstances } from '../utils/geometry.js';
 import { buildTuft, createBladeMaterial } from './foliage.js';
+import { woodsParts } from './assets.js';
+import { getFlatMaterial } from './textures.js';
 
 const TAU = Math.PI * 2;
 
@@ -138,6 +140,8 @@ export function createLake(world, tier) {
   }
   group.add(buildInstances(pad, new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), pads));
 
+  group.add(createSteppingStones(world, lake));
+
   // --- Each frame: ripple the facets, and take the sky's color ---
   const base = new THREE.Color(1, 1, 1);
   const glow = new THREE.Color();
@@ -158,4 +162,69 @@ export function createLake(world, tier) {
   }
 
   return { group, update };
+}
+
+// The river crossing: a line of flat-topped stones along the trail where it
+// runs through the water, each top just under the bear's feet so the run
+// carries straight across them.
+function createSteppingStones(world, lake) {
+  const { trail, assets } = world;
+  const st = config.river.stones;
+  const rng = createRng(config.seed, 'stones');
+  const at = lake.river.u;
+  const point = new THREE.Vector3();
+  const tangent = new THREE.Vector3();
+  const stones = [];
+
+  // Walk the trail across the river, a stone every `spacing` while over water
+  const span = 30 / trail.length;
+  const step = st.spacing / trail.length;
+  let side = 1;
+  for (let u = Math.max(0, at - span); u < Math.min(1, at + span); u += step) {
+    trail.curve.getPointAt(u, point);
+    if (lake.signedDist(point.x, point.z) > 0.4) continue;
+    trail.curve.getTangentAt(u, tangent);
+    side = -side;
+    const off = side * st.sway * lerp(0.4, 1, rng());
+    const x = point.x - tangent.z * off;
+    const z = point.z + tangent.x * off;
+    const top = Math.max(point.y - 0.06, lake.level + 0.12);
+    const base = lake.level - st.height;
+    stones.push({ x, z, top, base, size: lerp(st.size[0], st.size[1], rng()), ry: rng() * TAU });
+  }
+
+  const group = new THREE.Group();
+  const model = assets?.get('Environment_Rock_4');
+  const parts = model ? woodsParts(model) : [{ geometry: stoneGeometry(), material: getFlatMaterial() }];
+  const size = model ? model.size : new THREE.Vector3(1, 1, 1);
+  const items = stones.map((s) => ({
+    x: s.x,
+    y: s.base,
+    z: s.z,
+    sx: (s.size * lerp(0.9, 1.15, rng())) / size.x,
+    sy: (s.top - s.base) / size.y,
+    sz: s.size / size.z,
+    ry: s.ry,
+    color: new THREE.Color().setScalar(lerp(0.9, 1.1, rng())),
+  }));
+  for (const part of parts) {
+    const mesh = buildInstances(part.geometry, part.material, items);
+    mesh.castShadow = Boolean(world.shadows);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  return group;
+}
+
+// The low tier's stone: a squat, faceted, flat-topped lump standing on y = 0
+function stoneGeometry() {
+  const g = new THREE.IcosahedronGeometry(0.5, 1);
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), 0.3));
+  g.translate(0, 0.5, 0);
+  g.scale(1, 1 / 0.8, 1);
+  g.computeVertexNormals();
+  const colors = new Float32Array(p.count * 3).fill(0.42);
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return g;
 }

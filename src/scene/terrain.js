@@ -35,24 +35,28 @@ export function createTerrain(trail, meadow, palette) {
     const open = Math.min(Math.abs(x - s.x), Math.max(0, md));
     const rise = smoothstep(t.valleyStart, t.valleyEnd, open) * t.valleyRise;
     const calm = lerp(1, t.meadowHillScale, smoothstep(10, -10, md));
-    let off = s.y + hillHeight(x, z) * calm + meadow.hillAt(x, z) + rise;
+    const off = s.y + hillHeight(x, z) * calm + meadow.hillAt(x, z) + rise;
 
-    // The lake: a bank sloping down to the water, then a basin under it
+    trail.nearest(x, z, near);
+    let h;
+    if (near.dist === Infinity) {
+      blend = 1;
+      h = off;
+    } else {
+      blend = smoothstep(t.flatRadius, t.blendRadius, near.dist);
+      h = lerp(near.y, off, blend);
+    }
+
+    // The lake and river: a bank sloping down to the water, then a basin under
+    // it. After the trail's leveling, so the river can cut across the trail.
     const b = lake.bounds;
     if (carve && x > b.xMin && x < b.xMax && z > b.zMin && z < b.zMax) {
       const ld = lake.signedDist(x, z);
       const brim = lake.level + 0.25;
-      if (ld < 0) off = brim - (L.depth + 0.25) * smoothstep(0, -8, ld);
-      else if (ld < L.bank) off = Math.max(lerp(brim, off, smoothstep(0, L.bank, ld)), ld < 3 ? lake.level + 0.12 : -Infinity);
+      if (ld < 0) h = brim - (L.depth + 0.25) * smoothstep(0, -8, ld);
+      else if (ld < L.bank) h = Math.max(lerp(brim, h, smoothstep(0, L.bank, ld)), ld < 3 ? lake.level + 0.12 : -Infinity);
     }
-
-    trail.nearest(x, z, near);
-    if (near.dist === Infinity) {
-      blend = 1;
-      return off;
-    }
-    blend = smoothstep(t.flatRadius, t.blendRadius, near.dist);
-    return lerp(near.y, off, blend);
+    return h;
   }
 
   // The water sits just below the lowest point of its shoreline, so it never spills
@@ -65,6 +69,9 @@ export function createTerrain(trail, meadow, palette) {
       }
     }
     lake.level = low - 0.35;
+    // The river crossing sets it instead, just under the stepping stones'
+    // tops (the bank carving below lifts any shore this would flood)
+    if (lake.river) lake.level = Math.max(lake.level, trail.curve.getPointAt(lake.river.u).y - config.river.below);
     carve = true;
   }
 
