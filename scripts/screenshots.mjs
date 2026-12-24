@@ -60,7 +60,7 @@ if (!checkOnly) {
   const run = await page.evaluate(
     (seconds) =>
       new Promise((resolve) => {
-        const max = document.documentElement.scrollHeight - innerHeight;
+        const max = window.__woods.end;
         const start = performance.now();
         let frames = 0;
         let worst = 0;
@@ -71,7 +71,7 @@ if (!checkOnly) {
           previous = now;
           frames++;
           const t = (now - start) / (seconds * 1000);
-          window.scrollTo(0, max * Math.min(t, 1));
+          window.__woods.place(max * Math.min(t, 1));
           if (t < 1) requestAnimationFrame(frame);
           else resolve({ fps: frames / ((now - start) / 1000), worst });
         })();

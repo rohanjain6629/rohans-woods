@@ -5,12 +5,20 @@ export const config = {
   seed: 20261116,
   palette: 'goldenMorning',
 
-  scroll: {
-    spacerVh: 950, // height of the scroll spacer: taller = a slower run and more scrolling between stops
-    maxSpeed: 32, // speed limit: the bear never runs faster than this (units per second), however fast the scrolling
-    followRate: 6, // how tightly the run follows the scrollbar: higher = snappier, lower = glides over wheel steps
-    velocityDamping: 2.5, // higher = run speed reacts faster
-    velocityMax: 2500, // px/s of scrolling that counts as a full sprint (velocity = 1)
+  // The run is a gas pedal (scroll/movement.js): scrolling pushes, the bear glides to a stop
+  move: {
+    push: 3.5, // how hard one mouse-wheel notch pushes (about 2.5 m of travel with the glide and friction below)
+    topSpeed: 12, // units per second: the bear never runs faster, however hard the scrolling
+    glide: 0.5, // seconds: how long the run coasts after the last push (higher = longer glide)
+    friction: 2.7, // units per second, per second of steady friction while coasting, so the glide ends crisply
+    queue: 1, // how much push can wait to be delivered, as a share of top speed (less = stops sooner after a flick)
+    accel: 24.2, // units per second, per second: how fast a push winds the run up
+    maxNotches: 3, // one wheel event counts as at most this many notches (tames trackpad flicks)
+    touch: 1.2, // a finger dragging 100 px counts as this many notches
+    key: 1.5, // an arrow-key press counts as this many notches (Space 2x, Page Down 3x)
+    brake: 5, // units per second, per second: how hard the bear brakes into a stop
+    creep: 1.5, // units per second it still makes as it reaches the stop
+    settle: 4, // how briskly it eases onto the stop's exact spot once the card opens
   },
 
   camera: {
@@ -54,7 +62,7 @@ export const config = {
     flick: 0.55, // radians of wrist flick through the stride
     strideMin: 0.9, // strides per second at a walk...
     strideMax: 1.9, // ...and at a full sprint
-    sprintSpeed: 24, // camera speed (units per second) that counts as a full sprint (the speed limit)
+    sprintSpeed: 12, // camera speed (units per second) that counts as a full sprint (match config.move.topSpeed)
     paceSpring: 4.5, // how quickly the stride winds up and down (a critically damped spring; lower = more gradual)
     activityPace: 0.22, // pace at which the paws are fully in the running pose
     breathe: 0.012,
@@ -337,8 +345,7 @@ export const config = {
     sideOffset: 3.4, // how far off the trail center a stop prop stands
     ahead: 10, // props stand this far past their stop so the camera faces them
     lookoutDistance: 24, // tower stands this far past the end of the trail
-    slowZone: 18, // the run eases down over this distance either side of a stop
-    slowSpeed: 0.3, // fraction of full speed right at a stop
+    slowZone: 18, // the camera turns toward a stop's prop over this distance; a stop re-arms once the bear is this far clear
     openRange: 1.5, // the stop card opens within this distance of a stop
     lookStrength: 0.65, // how far the camera turns toward the stop's prop
     lookRelease: 6, // it lets go over this distance past the stop

@@ -36,7 +36,7 @@ import { createLookoutLinks } from './ui/lookoutLinks.js';
 import { createStepper } from './ui/stepper.js';
 import { createSoundToggle } from './ui/soundToggle.js';
 import { createAmbience } from './audio/ambience.js';
-import { createScrollController } from './scroll/scrollController.js';
+import { createMovement } from './scroll/movement.js';
 import { createPaws } from './bear/paws.js';
 import { createGait } from './bear/gait.js';
 
@@ -121,8 +121,14 @@ scene.add(rig.camera);
 const renderer = createRenderer(document.getElementById('scene'), rig.camera, tier);
 renderer.info.autoReset = false; // reset by hand so a frame's draw calls (all passes) can be read after it
 const postfx = quality.post ? createPostFx(renderer, scene, rig.camera, quality.samples) : null;
-const scroll = createScrollController(document.getElementById('scroll-spacer'));
 const easing = createStopEasing(journey, route);
+const scroll = createMovement({
+  route,
+  speedAt: route.speedAt, // slower on the stair
+  nextStop: (u, direction) => distanceToNextStop(u, direction),
+  onHome: () => travelTo(0),
+  onEnd: () => travelTo(route.max),
+});
 const ui = document.getElementById('ui');
 const card = createStopCard(ui, journey, {
   onClose: () => closeCard(),
@@ -178,7 +184,7 @@ function openCard(index) {
   openStop = index;
   armed[index] = false;
   card.open(index);
-  scroll.lock(easing.toScroll(journey[index].t)); // settle exactly on the stop
+  scroll.lock(journey[index].t); // settle exactly on the stop
 }
 
 // wave: the visitor closed it themselves, so the bear waves the stop goodbye
@@ -188,6 +194,19 @@ function closeCard(wave = true) {
   card.close();
   scroll.unlock();
   if (wave === true && !reduced) gait.wave();
+}
+
+// How far the bear has to run to the next stop that will open its card, in
+// the direction it's running: the run brakes so it comes to rest there
+function distanceToNextStop(u, direction) {
+  if (!cardsOn || reduced) return Infinity;
+  let best = Infinity;
+  journey.forEach((s, i) => {
+    if (!armed[i]) return;
+    const d = (s.t - u) * trail.length * direction;
+    if (d > -0.01 && d < best) best = d;
+  });
+  return best;
 }
 
 function updateStopCard(stop, dt) {
@@ -212,7 +231,7 @@ function jumpTo(u) {
   closeCard(false);
   lastStop = -1; // a jump over a stop isn't running through it
   jumped = true;
-  scroll.jumpTo(easing.toScroll(u));
+  scroll.jumpTo(u);
   rig.snap();
 }
 
@@ -252,7 +271,7 @@ if (reduced) scroll.freeze();
 if (debug) setupDebug();
 if (debug || import.meta.env.DEV) {
   // Hooks for scripts/screenshots.mjs
-  window.__woods = { ready: true, tier, reduced, jumpTo, config, closeCard, end: route.max, map, ambience, wave: () => gait.wave(),
+  window.__woods = { ready: true, tier, reduced, jumpTo, config, closeCard, end: route.max, trailLength: trail.length, map, ambience, wave: () => gait.wave(),
     // Stills are taken looking straight ahead, wherever the real mouse happens to be
     setLookAround: (on) => {
       pointer.on = on;
@@ -262,12 +281,14 @@ if (debug || import.meta.env.DEV) {
       cardsOn = on;
       if (!on) closeCard(false);
     },
-    state: () => ({ progress, scroll: scroll.progress, pace: gait.pace, y: rig.camera.position.y }), holdPace: (pace, phase) => {
+    state: () => ({ progress, speed: scroll.speed, pace: gait.pace, y: rig.camera.position.y }), holdPace: (pace, phase) => {
     gait.forcedPace = pace;
     gait.forcedPhase = phase ?? null;
   }, info: () => ({ ...renderer.info.render }),
     // A free camera for looking at the scene from anywhere: [x, y, z, lookX, lookY, lookZ], or null
-    peek: (view) => (peek = view) };
+    peek: (view) => (peek = view),
+    // A scripted run: put the bear at u this frame, as if it ran there
+    place: (u) => scroll.place(u) };
 }
 
 let peek = null;
@@ -285,14 +306,10 @@ renderer.setAnimationLoop((now) => {
   last = now;
   time += dt;
 
-  scroll.update(dt);
-  // Scroll progress → trail progress: stops stretch the scroll so the run slows there
+  // The run: scrolling pushes the bear, and it glides to a stop (scroll/movement.js)
   const previous = progress;
-  const wanted = easing.toTrail(scroll.progress);
-  // The speed limit: however far ahead the scrollbar gets, the bear closes the
-  // gap at no more than maxSpeed (less near stops and on the stair), then catches up
-  const limit = (config.scroll.maxSpeed * easing.speedAt(previous) * dt) / trail.length;
-  progress = jumped ? wanted : previous + clamp(wanted - previous, -limit, limit);
+  scroll.update(dt);
+  progress = scroll.progress;
   // Run speed is how fast the camera is really moving, so the paws always match the ground
   const moved = jumped ? 0 : Math.abs(progress - previous) * trail.length;
   const speed = reduced ? 0 : Math.min(1, moved / Math.max(dt, 1e-3) / config.bear.sprintSpeed);
@@ -464,7 +481,6 @@ async function setupDebug() {
   bear.add(config.bear, 'sway', 0, 0.1, 0.005).name('head sway');
 
   const stopsFolder = gui.addFolder('Stops');
-  stopsFolder.add(config.stops, 'slowSpeed', 0.05, 1, 0.01);
   stopsFolder.add(config.stops, 'lookStrength', 0, 1, 0.01);
   stopsFolder.add(config.stops, 'holdDamping', 1, 15, 0.1);
   stopsFolder.add(config.bear, 'holdPitch', 0, 85, 0.5);
@@ -485,10 +501,13 @@ async function setupDebug() {
   lookoutFolder.add(config.lookout, 'dragTurn', 0, 6, 0.1);
 
   const scrollFolder = gui.addFolder('Scroll');
-  scrollFolder.add(config.scroll, 'maxSpeed', 5, 60, 1).name('speed limit');
-  scrollFolder.add(config.scroll, 'followRate', 1, 15, 0.1);
-  scrollFolder.add(config.scroll, 'velocityDamping', 1, 15, 0.1);
-  scrollFolder.add(config.scroll, 'velocityMax', 500, 6000, 50);
+  scrollFolder.add(config.move, 'push', 0.5, 8, 0.1).name('metres per notch');
+  scrollFolder.add(config.move, 'topSpeed', 3, 30, 0.5).name('top speed');
+  scrollFolder.add(config.move, 'glide', 0.1, 2, 0.05).name('glide (s)');
+  scrollFolder.add(config.move, 'accel', 4, 80, 1).name('acceleration');
+  scrollFolder.add(config.move, 'brake', 1, 20, 0.5).name('stop braking');
+  scrollFolder.add(config.move, 'touch', 0.2, 4, 0.1).name('touch strength');
+  scrollFolder.add(config.move, 'key', 0.2, 4, 0.1).name('key strength');
   scrollFolder.close();
 
   return gui;

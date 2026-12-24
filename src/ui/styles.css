@@ -11,7 +11,8 @@
 
 html,
 body {
-  /* No rubber-banding past the ends of the trail: it would slide the canvas off */
+  /* The page never scrolls: the wheel, touch and keys drive the run instead (scroll/movement.js) */
+  overflow: hidden;
   overscroll-behavior: none;
   margin: 0;
   background: var(--paper);
@@ -25,12 +26,6 @@ body {
   width: 100%;
   height: 100%;
   display: block;
-}
-
-#scroll-spacer {
-  position: relative;
-  width: 1px;
-  pointer-events: none;
 }
 
 #ui {
@@ -535,10 +530,6 @@ html.can-look:active {
 .stepper__button:focus-visible {
   outline: 3px solid #b5651d;
   outline-offset: 2px;
-}
-
-html.reduced-motion {
-  overflow: hidden; /* the page isn't scrolled: stops are stepped through */
 }
 
 html.reduced-motion .stop-card {

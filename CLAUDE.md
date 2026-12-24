@@ -19,7 +19,7 @@ A personal website that is one continuous, scroll-driven **3D first-person run t
 |---|---|
 | Build tool | Vite, vanilla JavaScript (ES modules), no framework |
 | 3D | Three.js |
-| Scroll | GSAP + ScrollTrigger |
+| Scroll | None: the page doesn't scroll; `scroll/movement.js` reads wheel, touch and keys directly (GSAP is still installed but unused) |
 | Post-processing | `EffectComposer` from `three/addons` (film grain + vignette pass, switchable in `?debug`) |
 | Dev tuning | lil-gui (dev only, shown with `?debug` in the URL) |
 | Screenshots | Playwright (dev only, runs hidden on the real GPU): `npm run screenshots -- docs/screenshots/<name>` with the dev server running |
@@ -37,7 +37,7 @@ npm run build      # production build to dist/
 npm run preview    # serve the production build locally
 npm run screenshots -- docs/screenshots/phase3   # hidden Chromium on the real GPU: 9 stills along the trail + fps + draw calls (WOODS_HEADED=1 shows the window)
 node scripts/peek.mjs out.png <u> x y z lookX lookY lookZ   # a still from a free camera (dev server running)
-node scripts/gaitprobe.mjs                       # wheel-scrolls and reports how smoothly the stride winds up
+node scripts/gaitprobe.mjs                       # real wheel input: metres per notch, time to stop, top speed, flick, stride smoothness
 node scripts/stride.mjs out.png                  # contact sheet of the paws through one stride (WOODS_BEAR='{...}' to try values)
 ```
 
@@ -95,13 +95,13 @@ rohans-woods/
     ├── camera/
     │   ├── trailPath.js       # the trail as a CatmullRomCurve3
     │   ├── route.js           # the whole journey: the trail (u 0..1) plus the climb into the lookout (u 1..max)
-    │   ├── stopEasing.js      # scroll progress ↔ route progress: slow zones at stops and on the stair
+    │   ├── stopEasing.js      # what the nearest stop wants: which stop, how far past it, how much to look at its prop
     │   └── cameraRig.js       # follows the route: look-ahead, head bob, roll on curves, FOV kick, looking around in the cab
     ├── bear/
     │   ├── paws.js            # paw meshes built from primitives, parented to the camera
     │   └── gait.js            # forward-kinematics run cycle driven by speed (see "Bear animation")
     ├── scroll/
-    │   └── scrollController.js # ScrollTrigger → progress (0..1) + smoothed velocity
+    │   └── movement.js        # the gas-pedal run: wheel / touch / keys push the bear, it glides to a stop, brakes into stops
     ├── audio/
     │   └── ambience.js        # synthesized forest sound: wind, birds, crickets at dusk, rustle, footfalls
     ├── ui/
@@ -120,8 +120,8 @@ rohans-woods/
 
 ## Architecture
 
-- **One render loop** in `main.js`. Each frame: read `progress` and `velocity` from `scrollController`, update `cameraRig`, `gait`, particles and UI, then render.
-- **Scroll model:** a fixed full-screen `<canvas>` sits behind a tall invisible spacer div (`config.scroll.spacerVh`, currently `950vh` for a trail about 430 units long plus the climb; a taller spacer means a slower run and more scrolling between stops). ScrollTrigger scrubs `progress` from 0 to 1 over the spacer. The run follows the scrollbar through a critically damped spring (`config.scroll.followRate`), which keeps the camera's speed continuous across scroll-wheel steps. Run speed, and so the paws' stride, comes from how fast the camera is actually moving along the trail (`config.bear.sprintSpeed`), not from the raw scroll velocity. There is a **speed limit** (`config.scroll.maxSpeed`, units per second, scaled down near stops and on the stair): if the scrollbar gets ahead, the bear keeps running at the limit until it catches up.
+- **One render loop** in `main.js`. Each frame: read `progress` from `movement`, update `cameraRig`, `gait`, particles and UI, then render.
+- **Scroll model (a gas pedal):** the page itself never scrolls (`overflow: hidden`). `scroll/movement.js` turns each wheel notch, touch drag or arrow / Space / Page key into a push; the bear winds up to `config.move.topSpeed` no faster than `accel`, then coasts to a stop (`glide` plus a little `friction`), so one notch is about 2.5 m and it stops about a second after the last scroll. A flick can only push toward top speed, never jump. Approaching a stop that will open its card, it brakes (`brake`, `creep`) so it comes to rest on the stop's `t`; the open card (or the logbook) holds it there and input is ignored. The stair is slower (`route.speedAt`). Run speed, and so the paws' stride, comes from how fast the camera is actually moving (`config.bear.sprintSpeed`, kept equal to the top speed). Measure the feel with `node scripts/gaitprobe.mjs`.
 - **Trail:** `trailPath.js` builds a winding `CatmullRomCurve3` from hand-placed control points in `config.js` (`[distance, lateral offset, height]`). It has **at least 6 bends alternating left and right, including 2 tight S-curves**, plus gentle rises and dips (max about 3 units). It never doubles back in z. `trail.nearest(x, z)` gives the true distance to the trail, which terrain flattening and every scatter use to keep the corridor clear on bends. The camera samples `getPointAt(progress)` and looks at `getPointAt(progress + lookAhead)`. Stops are defined by their `t` (0..1) on this curve.
 - **Route:** `route.js` joins the trail to the climb up the lookout. One number `u` runs along it: `0..1` is trail progress (what stops' `t` means) and `1..route.max` is the climb, measured in trail lengths. The camera rig, stop easing and the map all work in `u`. The lookout stop (`type: 'end'`) sits at `route.max`, inside the cab, whatever its `t` says.
 - **Paws** are children of the camera, so they stay fixed in the view.
@@ -183,7 +183,7 @@ rohans-woods/
 - **Head bob** is synced to the gait phase. Its vertical amplitude scales with speed.
 - **FOV kick:** FOV increases slightly (up to about `+8`) at high speed and eases back down. This is the "zooming in as we sprint" feeling.
 - **Roll:** the camera leans slightly into curves of the trail, capped at about 4 degrees. The look direction is smoothed so the S-curves never whip the view.
-- **At stops:** the camera eases to a slow pace and turns toward the checkpoint prop. After the stop it speeds back up. This is done by stretching the scroll near each stop (`stopEasing.js`), so scroll progress and trail progress are different numbers; stops' `t` values are trail progress.
+- **At stops:** the bear brakes to rest on the stop (`scroll/movement.js`) while the camera turns toward the checkpoint prop (`stopEasing.js`). After the card closes, the next push runs on.
 - All camera motion is smoothed. Nothing should ever snap or jitter.
 
 ## Bear animation
