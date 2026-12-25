@@ -116,9 +116,38 @@ export function createTrailMap(container, stops, route, towerSpot, { onJump }) {
     if (x > W / 2) button.classList.add('is-right');
     if (stop.type === 'checkpoint') button.innerHTML = `${++checkpoint}<span class="trail-map__tick" aria-hidden="true">✓</span>`;
     else button.innerHTML = icons[stop.type];
-    button.addEventListener('click', () => onJump(i));
+    button.addEventListener('click', () => {
+      shrink();
+      onJump(i);
+    });
     sheet.append(button);
     return button;
+  });
+
+  // The big view: the whole map held up in the middle of the screen, every stop
+  // named. Opened from the map on the lookout's desk
+  const veil = document.createElement('div');
+  veil.className = 'trail-map__veil';
+  veil.hidden = true;
+  container.append(veil);
+  let wasClosed = false;
+  function expand() {
+    wasClosed = root.classList.contains('is-closed');
+    setOpen(true);
+    root.classList.add('is-big');
+    veil.hidden = false;
+    buttons[0].focus({ preventScroll: true });
+  }
+  function shrink() {
+    if (!root.classList.contains('is-big')) return;
+    root.classList.remove('is-big');
+    veil.hidden = true;
+    setOpen(!wasClosed);
+  }
+  veil.addEventListener('click', shrink);
+  toggle.addEventListener('click', shrink);
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') shrink();
   });
 
   let lastProgress = -1;
@@ -147,5 +176,5 @@ export function createTrailMap(container, stops, route, towerSpot, { onJump }) {
     }
   }
 
-  return { update, setOpen };
+  return { update, setOpen, expand };
 }

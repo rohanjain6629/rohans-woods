@@ -47,6 +47,25 @@ export function createTreeStop(stop, number, palette) {
   stand.scale.setScalar(t.bearScale);
   group.add(stand);
 
+  // Reach each forepaw to the bark: aim the leg from its shoulder at the trunk
+  // and stretch or shorten it to land there
+  group.updateMatrixWorld(true);
+  const ray = new THREE.Raycaster();
+  const shoulder = new THREE.Vector3();
+  const aim = new THREE.Vector3();
+  const down = new THREE.Vector3(0, -1, 0);
+  [bear.legs[0], bear.legs[1]].forEach(({ mesh }) => {
+    mesh.getWorldPosition(shoulder);
+    aim.set(0, shoulder.y + 0.4, shoulder.z * 0.35);
+    ray.set(shoulder, aim.clone().sub(shoulder).normalize());
+    const hit = ray.intersectObject(pine)[0];
+    if (!hit) return;
+    const local = bear.group.worldToLocal(hit.point.clone()).sub(mesh.position);
+    mesh.quaternion.setFromUnitVectors(down, local.clone().normalize());
+    mesh.scale.y = local.length() / bear.hip;
+  });
+  bear.look(0, 0.25); // nose up toward the squirrel
+
   // The squirrel: clinging to the trunk well out of reach, tail up
   const rust = new THREE.Color(palette.squirrel);
   const pale = new THREE.Color(palette.cutWood);
@@ -59,15 +78,53 @@ export function createTreeStop(stop, number, palette) {
       blob(44, 0, 0.025, 0.04, 0.02, 0.045, 0.31, 0, rust, dark),
       blob(45, 0, 0.018, 0.018, 0.018, -0.05, 0.25, 0.075, dark, dark), // eyes
       blob(46, 0, 0.018, 0.018, 0.018, 0.05, 0.25, 0.075, dark, dark),
-      blob(47, 1, 0.08, 0.2, 0.09, 0, -0.12, 0.17, rust, pale), // tail, bushy and curled out
-      blob(48, 0, 0.07, 0.1, 0.08, 0, 0.06, 0.25, pale, rust),
+      blob(47, 1, 0.08, 0.2, 0.09, 0, -0.02, -0.19, rust, pale), // tail, bushy, up behind its back
+      blob(48, 1, 0.09, 0.12, 0.09, 0, 0.2, -0.2, rust, pale),
+      blob(49, 0, 0.07, 0.08, 0.08, 0, 0.32, -0.15, pale, rust),
+      blob(50, 0, 0.035, 0.03, 0.06, -0.05, -0.17, 0.07, rust, dark), // feet on the branch
+      blob(51, 0, 0.035, 0.03, 0.06, 0.05, -0.17, 0.07, rust, dark),
     ]),
-    material,
+    squirrelCoat(material),
   );
-  squirrel.position.set(0.1, t.squirrelHeight, t.trunk * 0.8);
-  squirrel.rotation.set(-0.15, 0, 0.12);
+  // A bare branch out of the trunk, toward the bear and the trail, for it to sit on
+  const branch = createBranch(palette, t.branchHeight);
+  group.add(branch.mesh);
+  squirrel.position.copy(branch.seat).y += 0.18 * t.squirrelScale;
+  squirrel.rotation.set(0.1, 1.15, 0); // side on to the trail, looking out along the branch at the bear
   squirrel.scale.setScalar(t.squirrelScale);
   group.add(squirrel);
 
   return group;
+}
+
+// A crooked limb with a couple of twigs. `seat` is the spot on top of it where
+// the squirrel sits
+function createBranch(palette, height) {
+  const material = new THREE.MeshLambertMaterial({ color: palette.pineBark });
+  const mesh = new THREE.Group();
+  const up = new THREE.Vector3(0, 1, 0);
+  const limb = (a, b, r0, r1) => {
+    const axis = b.clone().sub(a);
+    const piece = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, axis.length(), 7), material);
+    piece.position.copy(a).addScaledVector(axis, 0.5);
+    piece.quaternion.setFromUnitVectors(up, axis.normalize());
+    piece.castShadow = true;
+    mesh.add(piece);
+  };
+  const root = new THREE.Vector3(0.05, height - 0.12, 0.1);
+  const bend = new THREE.Vector3(0.75, height, 0.5);
+  const tip = new THREE.Vector3(1.35, height + 0.2, 0.68);
+  limb(root, bend, 0.13, 0.085);
+  limb(bend, tip, 0.085, 0.035);
+  limb(bend, new THREE.Vector3(1.0, height - 0.12, 0.85), 0.035, 0.012);
+  limb(tip, new THREE.Vector3(1.55, height + 0.48, 0.66), 0.03, 0.01);
+  const seat = new THREE.Vector3(0.62, height + 0.07, 0.43);
+  return { mesh, seat };
+}
+
+// The squirrel's own copy of the flat material, with a warm glow so it reads against the bark
+function squirrelCoat(material) {
+  const coat = material.clone();
+  coat.emissive = new THREE.Color('#4a1c05');
+  return coat;
 }

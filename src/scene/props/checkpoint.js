@@ -184,5 +184,17 @@ export function createStops(stops, world, layout) {
     group.add(stack);
   });
 
-  return { group, targets, posters };
+  // Where the desk's touchable things are, out in the world (positions in the cab's own space)
+  const L = config.lookout;
+  const deskZ = -L.cabHalf + 0.48;
+  const top = L.floorHeight + 0.9;
+  const tower = group.children.find((c) => c.userData.posters);
+  tower.updateMatrixWorld(true);
+  const things = [
+    ['radio', 'Radio', 0.92, top + 0.13, deskZ - 0.1, 0.52],
+    ['binoculars', 'Binoculars', -1.03, top + 0.02, deskZ + 0.09, 0.3],
+    ['map', 'Trail map', -0.36, top - 0.03, deskZ + 0.06, 0.66],
+  ].map(([name, label, x, y, z, size]) => ({ name, label, size, position: tower.localToWorld(new THREE.Vector3(x, y, z)) }));
+
+  return { group, targets, posters, things };
 }

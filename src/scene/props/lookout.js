@@ -1,3 +1,4 @@
+import { createDeskThings } from './deskThings.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { config } from '../../config.js';
@@ -379,20 +380,7 @@ function buildInterior(kit, palette) {
   for (const sx of [-1, 1]) {
     for (const dz of [-0.3, 0.3]) kit.beam([sx * 1.05, F, deskZ + dz], [sx * 1.05, F + 0.8, deskZ + dz], 0.08, palette.post);
   }
-  const top = F + 0.855;
-  kit.box(0.95, 0.012, 0.56, -0.3, top + 0.006, deskZ + 0.04, palette.paper, 0.12); // a map, spread out
-  kit.box(0.3, 0.008, 0.2, -0.42, top + 0.016, deskZ + 0.02, palette.canvas, -0.5);
-  kit.box(0.42, 0.27, 0.2, 0.78, top + 0.135, deskZ - 0.14, palette.iron); // radio
-  kit.box(0.14, 0.14, 0.02, 0.69, top + 0.15, deskZ - 0.035, palette.paper);
-  kit.box(0.1, 0.05, 0.02, 0.88, top + 0.16, deskZ - 0.035, palette.lampGlow);
-  kit.beam([0.95, top + 0.27, deskZ - 0.18], [1.02, top + 0.8, deskZ - 0.2], 0.018, palette.iron);
-  kit.cylinder(0.05, 0.11, 0.3, top, deskZ + 0.14, palette.paper, 7); // mug
-  kit.box(0.26, 0.05, 0.19, 0.42, top + 0.025, deskZ - 0.1, palette.blanket, 0.2); // books
-  kit.box(0.24, 0.045, 0.18, 0.42, top + 0.072, deskZ - 0.1, palette.canvas, -0.15);
-  for (const s of [-1, 1]) {
-    // binoculars
-    kit.add(new THREE.CylinderGeometry(0.035, 0.045, 0.16, 7).rotateX(Math.PI / 2).translate(-0.95 + s * 0.05, top + 0.045, deskZ + 0.1), palette.iron);
-  }
+  // (What's on the desk is deskThings.js)
 
   // Stool
   kit.cylinder(0.2, 0.05, 0.75, F + 0.46, far + 1.25, palette.wood, 8);
@@ -487,6 +475,11 @@ export function createLookout(stop, palette, ascent) {
   wood.computeVertexNormals();
   kit.parts.forEach((g) => g.dispose());
   group.add(new THREE.Mesh(wood, getFlatMaterial()));
+
+  const desk = createDeskThings(palette);
+  desk.position.set(0, H + 0.855, -L.cabHalf + 0.48);
+  desk.scale.setScalar(1.18); // a touch larger than life, so they read from where the bear stands
+  group.add(desk);
 
   const panes = mergeGeometries(glass);
   glass.forEach((g) => g.dispose());

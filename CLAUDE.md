@@ -235,6 +235,21 @@ Extra fields: the welcome stop carries `name`, `photo`, `facts` (shown on the tr
 
 **The ranger's logbook** (`ui/logbook.js`, the button top right) is the quick read: Rohan's photo and facts, one line per stop with a "go there" button, and the lookout's links. It holds the scroll while open. The welcome card links to it, and the trailhead board stands close to the trail so its notice can be read.
 
+## Visitor touches and life (added after the December 2026 review)
+
+- **Always on screen:** résumé and LinkedIn (`ui/quickLinks.js`); progress stamps on the map and checkpoint cards; a scroll cue in the logbook; the welcome card is a bottom sheet on phones; phones are capped at `config.phoneFps`.
+- **Wayfinding:** cream sign faces with a cleared view from `config.stops.seenFrom`, a stone stack before each checkpoint, leaves drifting up the trail.
+- **Wildlife:** bears turn their heads and watch a visitor, else graze / sniff / look about; salmon school and splash; flocks burst from the grass (`scene/birds.js`); paw tracks and dropped berries by the bushes.
+- **Forest:** near-trail logs, stumps and leaf litter; feathered worn trail edges; camp scenes (`scene/props/camps.js`).
+- **Sound** (off by default): gusting wind, river and falls that grow and pan as you near them, paw splashes, an arrival chime.
+- **Lookout:** the radio, binoculars and map on the desk are clickable (`ui/lookoutThings.js`).
+- **Looking around:** on the trail the cursor's side of the window turns the view (`config.look`), a finger drag on touch; the cab keeps mouse + drag.
+- **Tree stop** characters are smooth, purpose-built (`props/treeBear.js`). The desk map opens the big trail map (`map.expand()`).
+- **Desk objects** are built in `props/deskThings.js` (radio, binoculars, map and compass, mug, books).
+- **Sound:** no river or falls until past the fourth checkpoint; wind is a low soft whoosh, water a bright babble with bubbles, so they never sound alike. Rohan is sensitive to the wind being loud.
+- **Tree stop:** Rohan preferred the original faceted bear and squirrel over a smooth remake: paws on the trunk, squirrel on a branch, board low.
+- No flat additive light sheets over the ground: Rohan found the lamplight pool odd and had it removed.
+
 ## Performance and accessibility
 
 - **Targets:** a steady 60fps on a recent laptop and 30+fps on a mid-range phone.

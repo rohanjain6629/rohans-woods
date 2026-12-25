@@ -39,6 +39,8 @@ import { createCameraRig } from './camera/cameraRig.js';
 import { createStopEasing } from './camera/stopEasing.js';
 import { createStopCard, isReady } from './ui/stopCard.js';
 import { createQuickLinks } from './ui/quickLinks.js';
+import { createLookoutThings } from './ui/lookoutThings.js';
+import { campClearings, createCamps } from './scene/props/camps.js';
 import { createLogbook } from './ui/logbook.js';
 import { createTrailMap } from './ui/trailMap.js';
 import { createLookoutLinks } from './ui/lookoutLinks.js';
@@ -101,7 +103,7 @@ const endIndex = stops.findIndex((stop) => stop.type === 'end');
 const ascent = createLookoutAscent(trail, terrain, stopLayout.spots[endIndex]);
 const route = createRoute(trail, ascent);
 const journey = stops.map((stop) => (stop.type === 'end' ? { ...stop, t: route.max } : stop));
-const world = { trail, meadow, terrain, palette, ascent, assets, shadows, keepClear: [...stopLayout.keepClear, ...bearClearings(trail), ...berryClearings(trail)] };
+const world = { trail, meadow, terrain, palette, ascent, assets, shadows, keepClear: [...stopLayout.keepClear, ...bearClearings(trail), ...berryClearings(trail), ...campClearings(trail)], lowSpots: campClearings(trail) };
 
 const forest = createForest(world, tier);
 const undergrowth = createUndergrowth(world, tier);
@@ -127,6 +129,7 @@ scene.add(
   salmon.group,
   birds.group,
   createBerryBushes(world),
+  createCamps(world),
   stopProps.group,
   bears.group,
   shafts.mesh,
@@ -200,6 +203,26 @@ const logbook = createLogbook(ui, journey, {
 createQuickLinks(ui, journey);
 const links = createLookoutLinks(ui, stopProps.posters, rig.camera, { onFocus: () => (pointer.drag = 0) });
 const ambience = createAmbience();
+const things = createLookoutThings(ui, stopProps.things, rig.camera, {
+  radio: () => ambience.radio(),
+  map: () => map.expand(),
+});
+
+// How near the river and the falls are to the ear, and which side they're on
+const heard = { river: { near: 0, pan: 0 }, falls: { near: 0, pan: 0 }, wading: false };
+const falls = meadow.lake.falls;
+const fallsAt = falls.at(falls.lips[1]);
+const riverAt = falls.at(meadow.lake.river.crossS);
+const ear = new THREE.Vector3();
+const fourth = journey.filter((s) => s.type === 'checkpoint')[3];
+function hear(out, at, reach) {
+  const dx = at.x - rig.camera.position.x;
+  const dz = at.z - rig.camera.position.z;
+  const d = Math.hypot(dx, dz);
+  out.near = (1 - smoothstep(2, reach, d)) ** 1.5;
+  ear.setFromMatrixColumn(rig.camera.matrixWorld, 0); // the camera's right
+  out.pan = d > 0.1 ? clamp((dx * ear.x + dz * ear.z) / d, -1, 1) * 0.7 : 0;
+}
 createSoundToggle(ui, { onChange: (on) => ambience.setOn(on) });
 // Tab through the corner controls the way they read: the map (top left), then the logbook and sound (top right)
 ui.prepend(...['.trail-map', '.logbook-toggle', '.sound-toggle'].map((s) => ui.querySelector(s)).filter(Boolean));
@@ -228,6 +251,7 @@ function openCard(index) {
   armed[index] = false;
   visited.add(index);
   card.open(index);
+  ambience.chime();
   scroll.lock(journey[index].t); // settle exactly on the stop
 }
 
@@ -292,22 +316,27 @@ function travelTo(u) {
 
 // Inside the cab the pointer turns the bear's head: a little by where the
 // mouse is, and all the way round by dragging sideways (mouse or finger)
+const ON_UI = '.stop-card, .trail-map, .lookout-link, .lookout-thing, .lil-gui, .logbook, .quick-links, button, a';
+const overUi = (event) => event.target instanceof Element && Boolean(event.target.closest(ON_UI));
+document.documentElement.addEventListener('mouseleave', () => (pointer.x = pointer.y = 0));
 window.addEventListener('pointermove', (event) => {
   if (!pointer.on) return;
   if (event.pointerType === 'mouse') {
-    pointer.x = (event.clientX / window.innerWidth) * 2 - 1;
+    // Reaching for a button doesn't turn the view
+    pointer.x = overUi(event) ? 0 : (event.clientX / window.innerWidth) * 2 - 1;
     pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
   }
   if (pointer.last !== null) {
-    const limit = THREE.MathUtils.degToRad(config.lookout.dragMax);
+    const limit = THREE.MathUtils.degToRad(route.inside(progress) > 0.5 ? config.lookout.dragMax : config.look.dragMax);
     const turned = ((event.clientX - pointer.last) / window.innerWidth) * config.lookout.dragTurn;
     pointer.drag = clamp(pointer.drag + turned, -limit, limit);
     pointer.last = event.clientX;
   }
 });
 window.addEventListener('pointerdown', (event) => {
-  const onUi = event.target instanceof Element && event.target.closest('.stop-card, .trail-map, .lookout-link, .lil-gui');
-  if (pointer.on && !onUi && route.inside(progress) > 0.5) pointer.last = event.clientX;
+  // On the trail a mouse already looks by where it is, so only a finger drags
+  const drags = event.pointerType !== 'mouse' || route.inside(progress) > 0.5;
+  if (pointer.on && !reduced && !overUi(event) && drags) pointer.last = event.clientX;
 });
 for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => (pointer.last = null));
 
@@ -332,7 +361,9 @@ if (debug || import.meta.env.DEV) {
     // A free camera for looking at the scene from anywhere: [x, y, z, lookX, lookY, lookZ], or null
     peek: (view) => (peek = view),
     // A scripted run: put the bear at u this frame, as if it ran there
-    place: (u) => scroll.place(u) };
+    place: (u) => scroll.place(u),
+    // Which way the view faces, in degrees (+ = left of straight down -z)
+    camera: () => Math.round(THREE.MathUtils.radToDeg(rig.camera.rotation.clone().reorder('YXZ').y)) };
 }
 
 // The shadow map covers a box around the view: centered a little ahead of the
@@ -404,16 +435,21 @@ renderer.setAnimationLoop((now) => {
   const free = inside * (1 - hold); // the view stays put while a card is up
   const L = config.lookout;
   const settle = 1 - Math.exp(-L.lookDamping * dt);
-  const yaw = free * (THREE.MathUtils.degToRad(L.lookYaw) * -pointer.x + pointer.drag);
-  around.yaw += (yaw - around.yaw) * settle;
+  // On the trail the middle of the window looks straight ahead; toward a side the view turns that way
+  const dead = config.look.deadZone;
+  const side = reduced ? 0 : Math.sign(pointer.x) * Math.max(0, Math.abs(pointer.x) - dead) / (1 - dead);
+  if (inside < 0.5 && pointer.last === null) pointer.drag = 0; // letting go of a drag faces forward again
+  const turnTo = lerp(config.look.yaw * side, L.lookYaw * pointer.x, inside);
+  const yaw = (1 - hold) * (-THREE.MathUtils.degToRad(turnTo) + pointer.drag);
+  around.yaw += (yaw - around.yaw) * (1 - Math.exp(-config.look.damping * dt));
   around.pitch += (free * THREE.MathUtils.degToRad(L.lookPitch) * -pointer.y - around.pitch) * settle;
-  if (inside === 0) pointer.drag = 0;
   const canLook = free > 0.9;
   if (canLook !== ui.classList.contains('can-look')) {
     ui.classList.toggle('can-look', canLook);
     document.documentElement.classList.toggle('can-look', canLook);
   }
   links.update(inside > 0.98 && openStop < 0 && hold < 0.05, dt);
+  const zoom = things.update(inside > 0.98 && openStop < 0 && hold < 0.05, dt);
   map.update(progress, openStop, visited);
   if (hold > 0.01) {
     // Follow the card's edges as it slides, so the paws stay on it
@@ -430,6 +466,11 @@ renderer.setAnimationLoop((now) => {
   const extraView = Math.max(0, tanHalf(rig.camera.fov) / tanHalf(config.camera.fov + config.camera.fovKick) - 1);
   paws.group.position.y = -config.bear.restDrop * extraView * (1 - gait.activity) * (1 - hold);
   rig.update(progress, speed, dt, gait, look, around);
+  // Through the binoculars the view narrows right down
+  if (zoom > 0.002) {
+    rig.camera.fov = lerp(rig.camera.fov, config.lookout.binocularFov, zoom);
+    rig.camera.updateProjectionMatrix();
+  }
   // How fast the view is turning, which the paws lag behind next frame
   rig.camera.getWorldDirection(facing);
   const viewYaw = Math.atan2(-facing.x, -facing.z);
@@ -457,7 +498,15 @@ renderer.setAnimationLoop((now) => {
   salmon.update(dt, time, rig.camera);
   bears.update(dt, time, rig.camera.position);
   birds.update(dt, time, rig.camera.position);
-  ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside });
+  hear(heard.river, riverAt, 30);
+  hear(heard.falls, fallsAt, 45);
+  // No water at all until the bear is past the fourth checkpoint; from there a
+  // faint murmur that swells as the river gets near
+  const past = smoothstep(fourth.t + 0.005, fourth.t + 0.035, progress);
+  heard.river.near = Math.max(heard.river.near, 0.12) * past;
+  heard.falls.near = Math.max(heard.falls.near, 0.08) * past;
+  heard.wading = meadow.lake.signedDist(rig.camera.position.x, rig.camera.position.z) < -0.3;
+  ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside, water: heard });
   updateWind(time);
   shafts.update(time, scene.fog.density);
   trail.curve.getTangentAt(clamp(progress + 0.02, 0, 1), heading).setY(0).normalize();

@@ -238,11 +238,14 @@ export function createTrailRibbon(trail, terrain, palette) {
   const runoutRows = Math.round(runout / runoutStep);
   const { uvScale } = config.terrain;
   const rng = createRng(config.seed, 'ribbon');
-  const across = [-1, -0.55, 0.55, 1]; // edge, shoulder, shoulder, edge
+  // Across the trail: a feathered fringe, the edge, two worn ruts and a crown
+  const across = [-1.55, -1.02, -0.55, 0, 0.55, 1.02, 1.55];
+  const alpha = [0, 0.82, 1, 1, 1, 0.82, 0];
+  const shade = [0.8, 0.75, 0.42, 0.08, 0.42, 0.75, 0.8]; // how far toward the darker soil
   const rows = ribbonSegments + 1 + runoutRows;
 
   const positions = new Float32Array(rows * across.length * 3);
-  const colors = new Float32Array(rows * across.length * 3);
+  const colors = new Float32Array(rows * across.length * 4);
   const uvs = new Float32Array(rows * across.length * 2);
   const indices = [];
 
@@ -264,18 +267,16 @@ export function createTrailRibbon(trail, terrain, palette) {
     side.crossVectors(tangent, up).normalize();
 
     across.forEach((a, s) => {
-      const edge = Math.abs(a) === 1;
-      const offset = (width / 2) * a * (edge ? 0.85 + rng() * 0.35 : 1);
+      const edge = Math.abs(a) >= 1;
+      const offset = (width / 2) * a * (edge ? 0.82 + rng() * 0.4 : 1);
       const v = i * across.length + s;
       const x = point.x + side.x * offset;
       const z = point.z + side.z * offset;
       positions[v * 3] = x;
-      positions[v * 3 + 1] = terrain.heightAt(x, z) + (edge ? lift * 0.5 : lift);
+      positions[v * 3 + 1] = terrain.heightAt(x, z) + (edge ? lift * 0.6 : lift);
       positions[v * 3 + 2] = z;
-      color.copy(base).lerp(dark, edge ? 0.75 + rng() * 0.25 : rng() * 0.35);
-      colors[v * 3] = color.r;
-      colors[v * 3 + 1] = color.g;
-      colors[v * 3 + 2] = color.b;
+      color.copy(base).lerp(dark, Math.min(1, shade[s] + rng() * 0.22));
+      colors.set([color.r, color.g, color.b, alpha[s]], v * 4);
       uvs[v * 2] = x * uvScale * 2;
       uvs[v * 2 + 1] = z * uvScale * 2;
     });
@@ -291,7 +292,7 @@ export function createTrailRibbon(trail, terrain, palette) {
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4));
   geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
   geometry.setAttribute('blend', new THREE.BufferAttribute(new Float32Array(rows * across.length), 1));
   geometry.setIndex(indices);
@@ -299,7 +300,7 @@ export function createTrailRibbon(trail, terrain, palette) {
 
   const g = config.ground;
   const material = createGroundMaterial({ a: 'ground-trail', scale: g.trailScale, detail: g.trailDetail });
-  Object.assign(material, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  Object.assign(material, { transparent: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
   return mesh;

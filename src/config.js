@@ -391,6 +391,10 @@ export const config = {
     logs: 50,
     stumps: 64,
     snags: 42,
+    nearLogs: 70, // short logs just off the trail
+    nearStumps: 80, // low stumps just off the trail
+    litter: 7000, // fallen leaves
+    litterColors: ['#8A5A2B', '#B0813A', '#6E4A26', '#9C4F25', '#A99A45'],
     rockModels: ['Environment_Rock_4', 'Resource_Rock_1', 'Resource_Rock_2', 'Rock_Medium_3', 'Rock_Moss_3'],
     logModels: ['WoodLog'],
   },
@@ -473,6 +477,26 @@ export const config = {
     fruitLight: '#F08A2C',
   },
 
+  // Looking around on the trail: the mouse toward a side of the window turns the
+  // view that way; on a touch screen a sideways drag does
+  look: {
+    yaw: 55, // degrees at the window's edge
+    deadZone: 0.22, // the middle share of the half-width that doesn't turn
+    dragMax: 110, // degrees a drag can turn the view on the trail
+    damping: 4,
+  },
+
+  // Little camp scenes beside the trail (scene/props/camps.js)
+  camps: {
+    spots: [[183, -3.8], [263, 3.8]], // [metres down the trail, metres to the side]
+    tin: '#A9B4B8',
+    rod: '#7A4E2C',
+    cork: '#C79A62',
+    line: '#D8D2C0',
+    float: '#C9452E',
+    char: '#231A14',
+  },
+
   // Low mist banks between the trees (scene/mist.js); high-tier count
   mist: {
     count: 140,
@@ -522,12 +546,19 @@ export const config = {
 
   // Ambient sound (off until the visitor turns it on). Each number is a loudness.
   sound: {
-    volume: 0.6, // overall
-    wind: 0.2,
-    rustle: 0.05, // leaves and grass while running
+    volume: 0.75, // overall
+    wind: 0.42,
+    rustle: 0.07, // leaves and grass while running
     birds: 0.045,
     crickets: 0.012, // toward dusk
     steps: 0.5, // footfalls
+    river: 0.42, // the river, at the crossing
+    falls: 0.9, // the waterfall, up close
+    splash: 0.5,
+    bubbles: 0.11, // the river's gurgles
+    bubbleRate: 16, // ...this many a second, up close // paws over the water
+    chime: 0.18, // arriving at a stop
+    radio: 0.25, // the lookout's radio
   },
 
   post: {
@@ -560,12 +591,12 @@ export const config = {
     tree: {
       scale: 0.9,
       trunk: 0.42, // roughly the trunk's radius where the board hangs
-      boardHeight: 2.2,
+      boardHeight: 1.0, // low, so the bear's paws and face show above it
       rear: 1.12, // radians the bear is tipped up onto its hind legs
-      bearSide: 1.35, // how far to the side of the trunk it stands
+      bearSide: 1.22, // how far to the side of the trunk it stands
       bearScale: 0.95,
-      squirrelHeight: 4.1,
-      squirrelScale: 1.7, // bigger than life, so it reads from the trail
+      branchHeight: 2.6, // the squirrel's branch
+      squirrelScale: 1.5, // bigger than life, so it reads from the trail
       lookHeight: 2.6,
     },
   },
@@ -615,6 +646,7 @@ export const config = {
     // Inside
     lamp: 9, // lantern light intensity
     lampReach: 11,
+    binocularFov: 20, // the view through the binoculars
     glass: 0.1, // window pane opacity
     poster: { width: 0.5, height: 0.68 },
     lookYaw: 14, // degrees the mouse's position turns the view inside the cab

@@ -168,12 +168,13 @@ export function createGrass(world, tier) {
 
   // --- Through the forest: thick beside the trail, thinning off into the trees ---
   const forest = [];
-  scatterAlongTrail(world, rng, { count: Math.round(g.forest * density), minDist: 1.45, maxDist: g.reach, falloff: g.falloff, avoidProps: false }, (s) => {
+  scatterAlongTrail(world, rng, { count: Math.round(g.forest * density), minDist: 1.15, maxDist: g.reach, falloff: g.falloff, avoidProps: false }, (s) => {
     const aspen = aspenWeight(s.u);
     // Sparse under the pines, a lawn in the aspens
     if (rng() > lerp(g.underPines, 1, aspen)) return;
-    const edge = smoothstep(1.45, 2.6, s.dist);
-    const height = lerp(g.heightMin, g.heightMax, rng()) * lerp(0.55, 1, edge) * lerp(0.85, 1.35, aspen);
+    if (world.lowSpots.some((c) => Math.hypot(s.x - c.x, s.z - c.z) < c.r)) return; // the camps' trodden ground
+    const edge = smoothstep(1.15, 2.6, s.dist); // short tufts straggle onto the trail's edge
+    const height = lerp(g.heightMin, g.heightMax, rng()) * lerp(0.35, 1, edge) * lerp(0.85, 1.35, aspen);
     const width = lerp(0.8, 1.25, rng());
     forest.push({ x: s.x, y: s.y - 0.02, z: s.z, sx: width, sy: height, sz: width, ry: rng() * TAU, color: tint(s.x, s.z, 0.6) });
   });

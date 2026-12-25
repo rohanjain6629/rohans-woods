@@ -113,6 +113,34 @@ function buildSnag(palette, rng) {
   return merged(parts);
 }
 
+// Fallen leaves lying flat on the forest floor, thickest at the trail's edges
+function createLitter(world, rng, count) {
+  const leaf = new THREE.BufferGeometry();
+  // A pointed oval, curled up a little at its edges
+  const rim = [[0, -0.09], [0.026, -0.045], [0.034, 0.01], [0.018, 0.055], [0, 0.1], [-0.018, 0.055], [-0.034, 0.01], [-0.026, -0.045]];
+  const points = [];
+  rim.forEach(([x, z], i) => {
+    const [nx, nz] = rim[(i + 1) % rim.length];
+    points.push(0, 0, 0, nx, Math.abs(nx) * 0.25, nz, x, Math.abs(x) * 0.25, z);
+  });
+  leaf.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
+  leaf.computeVertexNormals();
+  const colors = config.undergrowth.litterColors.map((hex) => new THREE.Color(hex));
+  const items = [];
+  scatterAlongTrail(world, rng, { count, minDist: 0.9, maxDist: 10, falloff: 1.9, avoidProps: false }, (s) => {
+    items.push({
+      x: s.x,
+      y: s.y + (s.dist < 1.5 ? 0.09 : 0.045),
+      z: s.z,
+      s: lerp(0.6, 1.15, rng()),
+      rx: (rng() - 0.5) * 0.3,
+      ry: rng() * TAU,
+      color: colors[Math.floor(rng() * colors.length)],
+    });
+  });
+  return buildChunked([{ geometry: leaf, material: new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }) }], items, { size: 30 });
+}
+
 export function createUndergrowth(world, tier) {
   const { palette } = world;
   const u = config.undergrowth;
@@ -183,6 +211,23 @@ export function createUndergrowth(world, tier) {
     stumps.push({ x: s.x, y: s.y - 0.1, z: s.z, sx: size, sy: lerp(0.6, 1.4, rng()), sz: size, ry: rng() * TAU, color: tint() });
   });
   group.add(buildInstances(buildStump(palette, 13), material, stumps));
+
+  // Deadfall close by: short logs and low stumps just off the trail
+  const nearLogs = [];
+  scatterAlongTrail(world, rng, { count: n(u.nearLogs), minDist: 3.4, maxDist: 11, falloff: 1.3 }, (s) => {
+    const size = lerp(1.4, 2.8, rng());
+    nearLogs.push({ x: s.x, y: s.y - 0.04, z: s.z, sx: size, sy: size, sz: size, ry: rng() * TAU, color: tint() });
+  });
+  const nearStumps = [];
+  scatterAlongTrail(world, rng, { count: n(u.nearStumps), minDist: 2.7, maxDist: 10, falloff: 1.4 }, (s) => {
+    const size = lerp(0.45, 0.85, rng());
+    nearStumps.push({ x: s.x, y: s.y - 0.06, z: s.z, sx: size, sy: lerp(0.4, 0.9, rng()), sz: size, ry: rng() * TAU, color: tint() });
+  });
+  if (models) asModels(u.logModels, nearLogs, (l) => l.sy, 'length');
+  else group.add(buildInstances(buildLog(palette, 17), material, nearLogs.map((l) => ({ ...l, sy: 0.7, sz: 0.7 }))));
+  group.add(buildInstances(buildStump(palette, 19), material, nearStumps));
+
+  group.add(createLitter(world, rng, n(u.litter)));
 
   const snags = [];
   scatterAlongTrail(
