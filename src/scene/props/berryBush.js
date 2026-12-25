@@ -160,5 +160,60 @@ export function createBerryBushes(world) {
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+  group.add(createTracks(world, rng), createDroppedBerries(world, items, rng));
   return group;
+}
+
+// Lay a flat mark on the ground at (x, z), turned to `yaw`
+function onGround(terrain, x, z, lift, yaw, s) {
+  const up = terrain.normalAt(x, z, new THREE.Vector3());
+  const quaternion = new THREE.Quaternion().setFromUnitVectors(UP, up).multiply(new THREE.Quaternion().setFromAxisAngle(UP, yaw));
+  return { x, y: terrain.heightAt(x, z) + lift, z, s, quaternion };
+}
+
+// Bear tracks up the trail's left side, veering off toward the bushes
+function createTracks(world, rng) {
+  const { trail, terrain } = world;
+  // One paw print: a broad pad and five toes, pointing -z
+  const parts = [new THREE.CircleGeometry(0.11, 10).scale(1.15, 0.85, 1).rotateX(-Math.PI / 2)];
+  for (let i = 0; i < 5; i++) {
+    const a = (i - 2) * 0.42;
+    parts.push(new THREE.CircleGeometry(0.035, 7).rotateX(-Math.PI / 2).translate(Math.sin(a) * 0.15, 0, -Math.cos(a) * 0.14));
+  }
+  const paw = mergeGeometries(parts);
+  const prints = [];
+  const t = config.berries.tracks;
+  for (let i = 0; i < t.steps; i++) {
+    const f = i / (t.steps - 1);
+    const distance = lerp(t.from, t.to, f);
+    const u = trail.sampleAtZ(-distance).u;
+    const p = trail.curve.getPointAt(u);
+    const dir = trail.curve.getTangentAt(u);
+    const length = Math.hypot(dir.x, dir.z);
+    const offset = lerp(-0.4, -t.veer, f * f) + (i % 2 ? 0.17 : -0.17); // negative = left of the trail
+    const x = p.x - (dir.z / length) * offset + (rng() - 0.5) * 0.08;
+    const z = p.z + (dir.x / length) * offset + (rng() - 0.5) * 0.08;
+    prints.push(onGround(terrain, x, z, 0.1, Math.atan2(-dir.x, -dir.z) + f * f * 0.9 + (rng() - 0.5) * 0.2, lerp(0.95, 1.15, rng())));
+  }
+  const material = new THREE.MeshBasicMaterial({ color: '#22140A', transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+  const mesh = buildInstances(paw, material, prints);
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+// Squashed and half-eaten fruit on the ground round the bushes
+function createDroppedBerries(world, bushes, rng) {
+  const { terrain } = world;
+  const items = [];
+  for (const bush of bushes) {
+    for (let i = 0; i < 16; i++) {
+      const a = rng() * TAU;
+      const r = lerp(0.4, 1.5, rng());
+      const x = bush.x + Math.cos(a) * r;
+      const z = bush.z + Math.sin(a) * r;
+      const s = lerp(0.05, 0.09, rng());
+      items.push({ x, y: terrain.heightAt(x, z) + 0.05, z, sx: s, sy: s * lerp(0.3, 0.8, rng()), sz: s, ry: rng() * TAU });
+    }
+  }
+  return buildInstances(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: config.berries.fruit, flatShading: true, emissive: '#2a0804' }), items);
 }

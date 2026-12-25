@@ -37,6 +37,7 @@ export function createTimeOfDay(parts) {
   }
 
   const grass = new THREE.Color();
+  const cool = new THREE.Color();
   let last = null;
 
   // day: 0..1 through the day (0 = trailhead, 1 = inside the lookout)
@@ -69,7 +70,7 @@ export function createTimeOfDay(parts) {
     scene.fog.color.copy(now.horizon);
     ridge.setHorizon(now.horizon);
 
-    hemiLight.color.copy(now.hemiSky);
+    hemiLight.color.copy(now.hemiSky).lerp(cool.set(config.light.coolColor), config.light.coolShade);
     hemiLight.groundColor.copy(now.hemiGround);
     hemiLight.intensity = config.light.hemiIntensity * hemi;
     sunLight.color.copy(now.sunLight);

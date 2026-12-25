@@ -157,11 +157,11 @@ export function createWaterMaterial({ stones = [], current = [1, 0], lips = [] }
           float keep = smoothstep(0.0, 0.7, mix(wSnoise(lake * 0.09 * sc + 7.3), wSnoise(vec2(river.x * 0.14 - t * uFlowSpeed * 0.3, river.y * 0.5) * sc + 7.3), riv));
           lines *= keep;
 
-          float crest = smoothstep(0.45, 1.0, n1) * 0.4 + lines * mix(0.18, 0.6, riv);
+          float crest = smoothstep(0.45, 1.0, n1) * mix(0.4, 0.25, riv) + lines * mix(0.18, 0.3, riv);
 
           // Body: deeper slate toward the middle, lighter over the shallows
           float deep = smoothstep(-0.5, -7.0, shore);
-          vec3 col = mix(uBase * 1.15, uBase * 0.62, deep);
+          vec3 col = mix(uBase * 1.15, uBase * 0.62, deep) * mix(1.0, 0.82, riv); // the river runs darker than the lake
           col = mix(col, uHighlight, clamp(crest, 0.0, 1.0) * 0.55);
 
           // The sky at grazing angles (a soft Fresnel), on a ripple-tilted surface
@@ -178,8 +178,9 @@ export function createWaterMaterial({ stones = [], current = [1, 0], lips = [] }
           vec2 brushR = vec2(river.x * 0.75 - t * uFlowSpeed * 1.3, river.y * 2.6) * sc;
           float stroke = smoothstep(0.5, 0.78, mix(wSnoise(brushL), wSnoise(brushR), riv));
           float dab = smoothstep(0.5, 0.8, mix(wSnoise(brushL * 1.35 + vec2(31.0, 7.0)), wSnoise(brushR * 1.35 + vec2(31.0, 7.0)), riv));
-          col = mix(col, col * 0.66, dab * 0.55);
-          col = mix(col, uSky, stroke * 0.36);
+          col = mix(col, col * 0.66, dab * mix(0.55, 0.22, riv));
+          col = mix(col, uSky, stroke * mix(0.36, 0.14, riv));
+          col = mix(col, uSky, riv * 0.16); // a smooth wash of sky instead of busy blobs
           // ...the banks' broken reflections round the lake's edge...
           float mirror = smoothstep(-6.0, -1.8, shore) * (1.0 - riv);
           col *= 1.0 - mirror * (0.2 + 0.18 * wSnoise(vec2(vWorld.x * 1.1, vWorld.z * 0.22 + t * 0.08)));
@@ -188,7 +189,7 @@ export function createWaterMaterial({ stones = [], current = [1, 0], lips = [] }
           vec2 spark = wHash2(cell);
           float glint = step(0.86, spark.x) * smoothstep(0.93, 1.0, sin(t * 1.7 + spark.y * 40.0));
           glint *= smoothstep(0.3, 0.05, length((fract(vWorld.xz * 2.6) - 0.5) * vec2(0.6, 1.4)));
-          col += uHighlight * glint * 0.9;
+          col += uHighlight * glint * mix(0.9, 0.3, riv);
 
           // Foam along the banks, broken up by the moving water
           // (the banks slope under the surface, so the visible waterline sits about 1.5 m inside the shape's edge)
@@ -215,7 +216,7 @@ export function createWaterMaterial({ stones = [], current = [1, 0], lips = [] }
               float ripple = 0.55 + 0.45 * sin(along * 5.0 - t * uFlowSpeed * 7.0);
               v = (arms * ripple + wash * (0.5 + 0.5 * wSnoise(vec2(along * 1.5 - t * uFlowSpeed * 2.0, side * 2.0)))) * fade;
             }
-            foam += ring + v;
+            foam += ring * 0.7 + v * 0.45;
           }
 
           // The falls: the water streaks as it speeds up to each lip, and boils white below it

@@ -25,6 +25,7 @@ import { loadAssets } from './scene/assets.js';
 import { createMist } from './scene/mist.js';
 import { createWaterfall } from './scene/waterfall.js';
 import { createSalmonRun } from './scene/salmon.js';
+import { createBirds } from './scene/birds.js';
 import { berryClearings, createBerryBushes } from './scene/props/berryBush.js';
 import { createLightShafts } from './scene/lightShafts.js';
 import { createParticles } from './scene/particles.js';
@@ -112,6 +113,7 @@ const lake = createLake(world, tier);
 const mist = createMist(world, tier);
 const waterfall = createWaterfall(world);
 const salmon = createSalmonRun(world);
+const birds = createBirds(world, { still: reduced });
 scene.add(
   terrain.mesh,
   createTrailRibbon(trail, terrain, palette),
@@ -123,6 +125,7 @@ scene.add(
   lake.group,
   waterfall.group,
   salmon.group,
+  birds.group,
   createBerryBushes(world),
   stopProps.group,
   bears.group,
@@ -437,7 +440,7 @@ renderer.setAnimationLoop((now) => {
     rig.camera.position.set(peek[0], peek[1], peek[2]);
     rig.camera.lookAt(peek[3], peek[4], peek[5]);
   }
-  sky.update(rig.camera);
+  sky.update(rig.camera, time);
   ridge.update(rig.camera);
 
   // The fog thins as the trail opens into the meadow
@@ -452,7 +455,8 @@ renderer.setAnimationLoop((now) => {
   lake.update(dt, scene.fog.color, sunLight.color);
   waterfall.update(dt, scene.fog.color);
   salmon.update(dt, time, rig.camera);
-  bears.update(dt, time);
+  bears.update(dt, time, rig.camera.position);
+  birds.update(dt, time, rig.camera.position);
   ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside });
   updateWind(time);
   shafts.update(time, scene.fog.density);

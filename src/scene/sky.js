@@ -17,12 +17,37 @@ const fragmentShader = /* glsl */ `
   uniform float gradientExponent;
   uniform float sunCos;
   uniform float sunGlow;
+  uniform float clouds;
+  uniform float drift;
   varying vec3 vDir;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
+  float fbm(vec2 p) {
+    return noise(p) * 0.55 + noise(p * 2.13 + 7.0) * 0.28 + noise(p * 4.7 + 19.0) * 0.17;
+  }
 
   void main() {
     vec3 dir = normalize(vDir);
     float h = pow(clamp(dir.y, 0.0, 1.0), gradientExponent);
     vec3 color = mix(horizonColor, topColor, h);
+
+    // Painted clouds: broad flat-bottomed banks, lit toward the sun. None right
+    // on the horizon, whose color the fog has to match
+    float band = smoothstep(0.035, 0.14, dir.y) * (1.0 - smoothstep(0.45, 0.75, dir.y));
+    if (band > 0.0) {
+      vec2 p = vec2(atan(dir.x, -dir.z) * 2.6 + drift, dir.y * 11.0);
+      float body = fbm(p);
+      float shape = smoothstep(0.52, 0.66, body);
+      float lit = smoothstep(0.52, 0.8, fbm(p + vec2(0.0, -0.45)));
+      vec3 white = mix(vec3(1.0, 0.97, 0.93), sunColor, 0.45);
+      vec3 cloud = mix(mix(horizonColor, topColor, 0.35) * 1.04, white, 0.35 + 0.65 * (1.0 - lit));
+      color = mix(color, cloud, shape * band * clouds);
+    }
 
     float s = dot(dir, sunDirection);
     float disc = smoothstep(sunCos, mix(sunCos, 1.0, 0.25), s);
@@ -45,6 +70,8 @@ export function createSky(palette) {
     gradientExponent: { value: 1 },
     sunCos: { value: 1 },
     sunGlow: { value: 0 },
+    clouds: { value: config.sky.clouds },
+    drift: { value: 0 },
   };
 
   const mesh = new THREE.Mesh(
@@ -89,8 +116,10 @@ export function createSky(palette) {
   applyConfig();
 
   // Keep the dome centered on the camera so it never gets closer
-  function update(camera) {
+  function update(camera, time = 0) {
     mesh.position.copy(camera.position);
+    uniforms.clouds.value = config.sky.clouds;
+    uniforms.drift.value = time * config.sky.cloudDrift * 10;
   }
 
   return { mesh, uniforms, sunDirection, applyConfig, setElevation, update };

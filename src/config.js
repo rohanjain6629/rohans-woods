@@ -150,6 +150,8 @@ export const config = {
   },
 
   sky: {
+    clouds: 0.75, // soft painted clouds: 0 = none
+    cloudDrift: 0.004,
     radius: 400,
     gradientExponent: 0.55, // lower = top color reaches further down
     sunElevation: 13, // degrees above the horizon
@@ -193,8 +195,10 @@ export const config = {
   },
 
   light: {
-    hemiIntensity: 2.1,
-    sunIntensity: 2.4,
+    hemiIntensity: 1.95, // the sky's fill: less of it, so shade reads as shade...
+    sunIntensity: 3.1, // ...and more sun
+    coolShade: 0.45, // how far the sky fill is pulled toward a cool blue
+    coolColor: '#7F97D8',
     wrap: 0.45, // sunlight wraps this far round the dark side: soft value ramps instead of hard terminators
   },
 
@@ -264,7 +268,9 @@ export const config = {
   salmon: {
     swimmers: 22,
     swimSpeed: 1.3, // metres per second upstream
-    size: 0.75, // length in metres
+    size: 1.05, // length in metres
+    school: 3, // fish travel in little groups of this many
+    splash: 0.2, // droplet size at each jump
     leapTime: 0.95, // seconds in the air
     leapHeight: 0.7, // how far above the lip a leap peaks
     makeIt: 0.6, // share of leaps that clear the lip
@@ -459,6 +465,7 @@ export const config = {
     clumps: 74, // leaf clumps per bush...
     leaves: 11, // ...and leaves in each
     bunches: 11, // bunches of fruit
+    tracks: { from: 380, to: 387, steps: 14, veer: 2.9 }, // bear prints up the trail, turning off to the bushes
     leafDeep: '#8C9A2E',
     leafLight: '#EEEC72',
     wood: '#8A7442',
@@ -503,6 +510,16 @@ export const config = {
     guide: 1.7, // leaves drift this fast up the trail, toward the next stop (units per second)
   },
 
+  // Small birds that burst from the grass as you come near (scene/birds.js)
+  birds: {
+    spots: [[62, 2.8], [128, -3], [236, 2.6], [322, -2.8], [347, 3], [393, 3.2]], // [metres down the trail, metres to the side]
+    perFlock: 7,
+    startle: 11, // they take off when you're this close...
+    settle: 45, // ...and hide again once you're this far
+    flight: 3.2, // seconds in the air before they're gone
+    color: '#3A2C22',
+  },
+
   // Ambient sound (off until the visitor turns it on). Each number is a loudness.
   sound: {
     volume: 0.6, // overall
@@ -518,10 +535,10 @@ export const config = {
     grain: 0.05,
     vignette: 0.32,
     // Color grade: shadows pulled cool, highlights warmed, contrast eased a little
-    shadowTint: '#4A5A86',
+    shadowTint: '#3D4F92',
     highlightTint: '#FFD89A',
-    split: 0.09,
-    contrast: 0.93,
+    split: 0.15,
+    contrast: 0.97,
   },
 
   stops: {
@@ -559,6 +576,7 @@ export const config = {
     speed: 1.1, // units per second at an amble
     stride: 1.5, // ground covered per walk cycle
     restRate: 0.22, // how often they stop to stand
+    notice: 17, // they stop and watch a visitor who comes this close
     roam: [
       { u: 0.44, offset: -15, radius: 5.5, scale: 1, turn: 1, clear: true }, // in the aspen grove
       // By the waterfall: one on the far bank below it, one above it by the berry bush

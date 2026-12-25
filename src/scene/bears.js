@@ -51,15 +51,17 @@ export function createBears(world, { still = false } = {}) {
     shadow.renderOrder = 1;
     model.group.add(shadow);
     group.add(model.group);
-    return { model, center, angle: i * 2.1, phase: 0, walk: 1 };
+    return { model, center, angle: i * 2.1, phase: 0, walk: 1, yaw: 0, pitch: 0, turn: 0, i };
   });
 
-  function update(dt, time) {
+  // viewer: the camera's position. A bear it comes near stops and watches it
+  function update(dt, time, viewer) {
     const b = config.bears;
     for (const bear of bears) {
       const { center, model } = bear;
-      // Walk for a while, stand for a while
-      const wanted = still ? 0 : smoothstep(-0.25, 0.25, Math.sin(time * b.restRate + center.u * 40));
+      const near = viewer && Math.hypot(viewer.x - model.group.position.x, viewer.z - model.group.position.z) < b.notice;
+      // Walk for a while, stand for a while; always stand to watch a visitor
+      const wanted = still || near ? 0 : smoothstep(-0.25, 0.25, Math.sin(time * b.restRate + center.u * 40));
       bear.walk += (wanted - bear.walk) * (1 - Math.exp(-2 * dt));
       const step = b.speed * bear.walk * dt;
       bear.angle += (center.turn * step) / center.radius;
@@ -71,8 +73,30 @@ export function createBears(world, { still = false } = {}) {
       const hx = -Math.sin(bear.angle) * center.turn;
       const hz = Math.cos(bear.angle) * center.turn;
       model.group.position.set(x, terrain.heightAt(x, z) - 0.04, z);
-      model.group.rotation.y = Math.atan2(-hx, -hz);
+      const facing = Math.atan2(-hx, -hz);
+      // What its head is doing: watching you, or grazing, sniffing or looking about
+      let yaw = 0;
+      let pitch = 0;
+      let turn = 0;
+      if (near) {
+        const to = Math.atan2(-(viewer.x - x), -(viewer.z - z)) - facing;
+        const angle = Math.atan2(Math.sin(to), Math.cos(to));
+        yaw = THREE.MathUtils.clamp(angle, -1.25, 1.25);
+        turn = THREE.MathUtils.clamp(angle - yaw, -1, 1) + yaw * 0.25; // the body follows a little
+        pitch = 0.22;
+      } else if (bear.walk < 0.4) {
+        const mood = Math.floor(time / 4.5 + bear.i * 1.7) % 3;
+        if (mood === 0) pitch = -0.75 + Math.sin(time * 5) * 0.05; // grazing
+        else if (mood === 1) pitch = 0.3 + Math.sin(time * 9) * 0.07; // sniffing the air
+        else yaw = Math.sin(time * 0.9 + bear.i) * 0.8; // looking about
+      }
+      const ease = 1 - Math.exp(-3.5 * dt);
+      bear.yaw += (yaw - bear.yaw) * ease;
+      bear.pitch += (pitch - bear.pitch) * ease;
+      bear.turn += (turn - bear.turn) * ease;
+      model.group.rotation.y = facing + bear.turn;
       model.pose(bear.phase, bear.walk);
+      model.look(bear.yaw, bear.pitch);
     }
   }
   update(0, 0);

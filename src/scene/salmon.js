@@ -104,11 +104,53 @@ export function createSalmonRun(world) {
   const respawn = (fish, sv) => {
     Object.assign(fish, { s: sv, lane: (rng() - 0.5) * 2, speed: lerp(0.75, 1.25, rng()), size: lerp(0.8, 1.05, rng()), leap: null, rest: 0 });
   };
+  // In little schools: each group starts together and shares a lane
+  const groups = Math.ceil(s.swimmers / s.school);
+  const lead = Array.from({ length: groups }, (_, g) => ({ s: lerp(topS, startS, (g + rng() * 0.6) / groups), lane: (rng() - 0.5) * 1.4 }));
   const fishes = Array.from({ length: s.swimmers }, (_, i) => {
     const fish = { phase: rng() * TAU };
-    respawn(fish, lerp(topS, startS, (i + rng()) / s.swimmers)); // spread through every pool
+    const group = lead[Math.floor(i / s.school)];
+    respawn(fish, group.s + (i % s.school) * 0.55);
+    fish.lane = group.lane + (rng() - 0.5) * 0.7;
+    fish.speed = 0.95 + (rng() - 0.5) * 0.2;
     return fish;
   });
+
+  // --- Splashes: a burst of droplets wherever a fish leaves or hits the water ---
+  const BURSTS = 14;
+  const DROPS = 14;
+  const dropPositions = new Float32Array(BURSTS * DROPS * 3).fill(-999);
+  const drops = Array.from({ length: BURSTS * DROPS }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
+  const dropGeometry = new THREE.BufferGeometry();
+  dropGeometry.setAttribute('position', new THREE.BufferAttribute(dropPositions, 3));
+  const spray = new THREE.Points(dropGeometry, new THREE.PointsMaterial({ color: 0xf4f3ec, size: s.splash, transparent: true, opacity: 0.85, depthWrite: false, map: dotTexture() }));
+  spray.frustumCulled = false;
+  group.add(spray);
+  let nextBurst = 0;
+  function splash(x, y, z) {
+    const first = nextBurst * DROPS;
+    nextBurst = (nextBurst + 1) % BURSTS;
+    for (let i = first; i < first + DROPS; i++) {
+      const a = rng() * TAU;
+      const out = lerp(0.3, 1.1, rng());
+      Object.assign(drops[i], { life: lerp(0.35, 0.65, rng()), x, y, z, vx: Math.cos(a) * out, vz: Math.sin(a) * out, vy: lerp(1.2, 2.8, rng()) });
+    }
+  }
+  function updateSpray(dt) {
+    drops.forEach((d, i) => {
+      if (d.life <= 0) {
+        dropPositions[i * 3 + 1] = -999;
+        return;
+      }
+      d.life -= dt;
+      d.vy -= 9 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.z += d.vz * dt;
+      dropPositions.set([d.x, d.y, d.z], i * 3);
+    });
+    dropGeometry.attributes.position.needsUpdate = true;
+  }
 
   // --- The bear fishing the foot of the falls ---
   const bears = s.bears.map((b) => {
@@ -128,6 +170,8 @@ export function createSalmonRun(world) {
 
   // A leap over the fall at lip k, from below it
   function startLeap(fish, k) {
+    const from = falls.at(fish.s, fish.lane * f.drop);
+    splash(from.x, falls.levelOf(k + 1), from.z);
     const success = rng() < s.makeIt;
     fish.leap = {
       k,
@@ -146,6 +190,7 @@ export function createSalmonRun(world) {
       return;
     }
     group.visible = true;
+    updateSpray(dt);
     let i = 0;
 
     for (const fish of fishes) {
@@ -173,6 +218,7 @@ export function createSalmonRun(world) {
           respawn(fish, startS - rng() * 3);
         } else if (leap.t >= 1) {
           fish.s = leap.to;
+          splash(c.x, leap.success ? y1 : y0, c.z);
           fish.rest = leap.success ? 0.3 : 1.1; // gathers itself (longer after falling short)
           fish.leap = null;
         }
@@ -210,6 +256,19 @@ export function createSalmonRun(world) {
       b.bear.torso.rotation.x = -(watch + b.lunge * 0.35) + (proud ? 0.25 : 0);
       b.bear.torso.position.y = proud ? 0.05 : 0;
       b.bear.pose(0, 0);
+      // Head down over the water, sweeping after the fish; up and at you as you come by
+      const at = b.bear.group.position;
+      const near = camera && Math.hypot(camera.position.x - at.x, camera.position.z - at.z) < config.bears.notice;
+      let yaw = Math.sin(time * 1.3 + b.phase) * 0.45;
+      let pitch = -0.3;
+      if (near && !proud && b.lunge < 0.1) {
+        const to = Math.atan2(-(camera.position.x - at.x), -(camera.position.z - at.z)) - b.bear.group.rotation.y;
+        yaw = THREE.MathUtils.clamp(Math.atan2(Math.sin(to), Math.cos(to)), -1.25, 1.25);
+        pitch = 0.2;
+      }
+      b.yaw = (b.yaw ?? 0) + (yaw - (b.yaw ?? 0)) * (1 - Math.exp(-3 * dt));
+      b.pitch = (b.pitch ?? 0) + (pitch - (b.pitch ?? 0)) * (1 - Math.exp(-3 * dt));
+      b.bear.look(proud ? 0 : b.yaw, proud ? 0.3 : b.pitch);
     }
     if (holding > 0) {
       fisher.bear.torso.updateMatrixWorld(true);
@@ -226,4 +285,17 @@ export function createSalmonRun(world) {
   }
 
   return { group, update };
+}
+
+// A soft round droplet
+function dotTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  return new THREE.CanvasTexture(canvas);
 }
