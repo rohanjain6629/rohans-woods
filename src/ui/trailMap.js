@@ -114,7 +114,7 @@ export function createTrailMap(container, stops, route, towerSpot, { onJump }) {
     button.setAttribute('aria-label', `Jump to ${title}`);
     button.dataset.label = title;
     if (x > W / 2) button.classList.add('is-right');
-    if (stop.type === 'checkpoint') button.textContent = String(++checkpoint);
+    if (stop.type === 'checkpoint') button.innerHTML = `${++checkpoint}<span class="trail-map__tick" aria-hidden="true">✓</span>`;
     else button.innerHTML = icons[stop.type];
     button.addEventListener('click', () => onJump(i));
     sheet.append(button);
@@ -125,7 +125,8 @@ export function createTrailMap(container, stops, route, towerSpot, { onJump }) {
   let lastCurrent = -2;
 
   // progress: where the bear is, in route units. current: the stop whose card is open, or -1.
-  function update(progress, current) {
+  // visited: the stops whose cards have been seen, which get a tick.
+  function update(progress, current, visited) {
     if (Math.abs(progress - lastProgress) > 1e-4) {
       lastProgress = progress;
       // On the climb the marker walks the last leg, from the trail's end to the tower
@@ -138,6 +139,7 @@ export function createTrailMap(container, stops, route, towerSpot, { onJump }) {
     if (current !== lastCurrent) {
       lastCurrent = current;
       buttons.forEach((button, i) => {
+        button.classList.toggle('is-done', Boolean(visited?.has(i)));
         button.classList.toggle('is-current', i === current);
         if (i === current) button.setAttribute('aria-current', 'step');
         else button.removeAttribute('aria-current');

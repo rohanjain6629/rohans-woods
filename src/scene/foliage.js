@@ -274,6 +274,7 @@ function addModelCover(world, rng, group, n) {
   const tall = [];
   const dry = [];
   scatterAlongTrail(world, rng, { count: n(c.clumps), minDist: 2, maxDist: 16, falloff: 1.6, where: 'any', avoidProps: false }, (s) => {
+    if (world.keepClear.some((k) => Math.hypot(s.x - k.x, s.z - k.z) < k.r)) return; // not over a sign or a stone stack
     if (world.meadow.lake.falls.sightline(s.x, s.z) > 0.5) return;
     const sunny = Math.max(aspenWeight(s.u), smoothstep(10, -10, world.meadow.signedDist(s.x, s.z)));
     const size = lerp(c.clumpSize[0], c.clumpSize[1], rng()) * lerp(0.7, 1, smoothstep(2, 5, s.dist));

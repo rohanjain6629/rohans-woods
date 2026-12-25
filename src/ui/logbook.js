@@ -76,12 +76,19 @@ export function createLogbook(container, stops, { onGo, onOpen, onClose }) {
     <ol class="logbook__entries">${entries}</ol>
     <h3 class="logbook__heading">Find me</h3>
     <ul class="logbook__links">${links}</ul>
+    <div class="logbook__more" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9.500l6 6 6-6" /></svg></div>
   `;
 
   container.append(toggle, backdrop, book);
 
   let isOpen = false;
   let returnFocus = null;
+
+  // The arrow shows only while there's something left to scroll to
+  const more = book.querySelector('.logbook__more');
+  const updateMore = () => more.classList.toggle('is-hidden', book.scrollTop + book.clientHeight > book.scrollHeight - 12);
+  book.addEventListener('scroll', updateMore);
+  window.addEventListener('resize', updateMore);
 
   function open() {
     if (isOpen) return;
@@ -90,6 +97,7 @@ export function createLogbook(container, stops, { onGo, onOpen, onClose }) {
     book.hidden = backdrop.hidden = false;
     toggle.setAttribute('aria-expanded', 'true');
     book.scrollTop = 0;
+    updateMore();
     onOpen?.();
     book.querySelector('.logbook__close').focus({ preventScroll: true });
   }

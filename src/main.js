@@ -37,6 +37,7 @@ import { createRoute } from './camera/route.js';
 import { createCameraRig } from './camera/cameraRig.js';
 import { createStopEasing } from './camera/stopEasing.js';
 import { createStopCard, isReady } from './ui/stopCard.js';
+import { createQuickLinks } from './ui/quickLinks.js';
 import { createLogbook } from './ui/logbook.js';
 import { createTrailMap } from './ui/trailMap.js';
 import { createLookoutLinks } from './ui/lookoutLinks.js';
@@ -166,7 +167,9 @@ const scroll = createMovement({
   onEnd: () => travelTo(route.max),
 });
 const ui = document.getElementById('ui');
+const visited = new Set(); // the stops whose cards have been seen: stamped on the card and the map
 const card = createStopCard(ui, journey, {
+  visited,
   onClose: () => closeCard(),
   // With reduced motion the card's button is how you move on: it fades to the next stop
   onGo: () => (reduced && openStop >= 0 && openStop < journey.length - 1 ? travelTo(journey[openStop + 1].t) : closeCard()),
@@ -191,6 +194,7 @@ const logbook = createLogbook(ui, journey, {
   },
   onClose: () => scroll.unlock(),
 });
+createQuickLinks(ui, journey);
 const links = createLookoutLinks(ui, stopProps.posters, rig.camera, { onFocus: () => (pointer.drag = 0) });
 const ambience = createAmbience();
 createSoundToggle(ui, { onChange: (on) => ambience.setOn(on) });
@@ -219,6 +223,7 @@ let jumped = true; // the camera just teleported: that distance isn't running
 function openCard(index) {
   openStop = index;
   armed[index] = false;
+  visited.add(index);
   card.open(index);
   scroll.lock(journey[index].t); // settle exactly on the stop
 }
@@ -342,6 +347,7 @@ function followSun() {
 }
 
 let peek = null;
+const heading = new THREE.Vector3();
 const facing = new THREE.Vector3();
 let lastYaw = 0;
 let turnRate = 0;
@@ -351,7 +357,10 @@ let last = performance.now();
 let previousFrame = last;
 let time = 0;
 let frames = 0;
+// Phones run at 30 frames a second: half the battery and heat, and the run is slow enough for it
+const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
 renderer.setAnimationLoop((now) => {
+  if (phone && now - last < 1000 / config.phoneFps - 4) return;
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   time += dt;
@@ -402,7 +411,7 @@ renderer.setAnimationLoop((now) => {
     document.documentElement.classList.toggle('can-look', canLook);
   }
   links.update(inside > 0.98 && openStop < 0 && hold < 0.05, dt);
-  map.update(progress, openStop);
+  map.update(progress, openStop, visited);
   if (hold > 0.01) {
     // Follow the card's edges as it slides, so the paws stay on it
     const rect = card.rect();
@@ -447,7 +456,8 @@ renderer.setAnimationLoop((now) => {
   ambience.update(dt, { time, pace: gait.pace, phase: gait.phase, day: progress / route.max, inside });
   updateWind(time);
   shafts.update(time, scene.fog.density);
-  particles.update(time, dt, rig.camera, renderer, speed, progress, scene.fog.density);
+  trail.curve.getTangentAt(clamp(progress + 0.02, 0, 1), heading).setY(0).normalize();
+  particles.update(time, dt, rig.camera, renderer, speed, progress, scene.fog.density, heading);
 
   renderer.info.reset();
   if (config.post.enabled && postfx) postfx.render(time, dt);

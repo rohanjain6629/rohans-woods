@@ -92,6 +92,19 @@ export function drawSignText(ctx, text, palette, box, maxLines = 3) {
   });
 }
 
+// A checkpoint's number: dark on a cream plate, so it reads from well down the trail
+export function drawNumber(ctx, number, palette, w, h) {
+  ctx.fillStyle = palette.paper;
+  ctx.beginPath();
+  ctx.roundRect(w * 0.09, h * 0.11, w * 0.82, h * 0.78, h * 0.12);
+  ctx.fill();
+  ctx.fillStyle = '#3A2A1C';
+  ctx.font = `${Math.round(h * 0.62)}px ${SIGN_FONT}, Georgia, serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(number), w / 2, h * 0.53);
+}
+
 // A rough-hewn post standing on y = 0
 export function buildPost(palette, height, radius, seed) {
   const light = new THREE.Color(palette.post);

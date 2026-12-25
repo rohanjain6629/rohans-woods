@@ -3,6 +3,7 @@
 
 export const config = {
   seed: 20261116,
+  phoneFps: 30, // frame rate cap on phones
   palette: 'goldenMorning',
 
   // The run is a gas pedal (scroll/movement.js): scrolling pushes, the bear glides to a stop
@@ -499,6 +500,7 @@ export const config = {
     dustOpacity: 0.45,
     leafSize: 0.13,
     rush: 5, // extra drift past the camera at a full sprint
+    guide: 1.7, // leaves drift this fast up the trail, toward the next stop (units per second)
   },
 
   // Ambient sound (off until the visitor turns it on). Each number is a loudness.
@@ -524,6 +526,10 @@ export const config = {
 
   stops: {
     sideOffset: 3.4, // how far off the trail center a stop prop stands
+    seenFrom: 16, // plants are cleared so each checkpoint's sign shows from this far back
+    stackBefore: 14, // a stone stack stands this far before each checkpoint...
+    stackOffset: 1.95, // ...this far from the trail's center...
+    stackSize: 1.9, // ...at this scale
     ahead: 10, // props stand this far past their stop so the camera faces them
     lookoutDistance: 20, // tower stands this far past the end of the trail
     slowZone: 18, // the camera turns toward a stop's prop over this distance; a stop re-arms once the bear is this far clear
@@ -532,7 +538,7 @@ export const config = {
     lookRelease: 6, // it lets go over this distance past the stop
     holdDamping: 5, // how briskly the card and paws rise and drop
     welcome: { width: 3.8, height: 2.5, postHeight: 3.3, ahead: 6.5 }, // the trailhead board: the welcome and a notice about Rohan
-    marker: { width: 1.0, height: 0.75, postHeight: 1.9 },
+    marker: { width: 1.15, height: 0.85, postHeight: 2 },
     // The special stop (prop: 'tree' in stops.js): a bear has chased a squirrel up a pine
     tree: {
       scale: 0.9,

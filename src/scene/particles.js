@@ -140,11 +140,15 @@ export function createParticles(world, tier) {
   group.add(dust.points, leaves.points);
 
   const flow = new THREE.Vector3();
+  const drift = new THREE.Vector3(); // the leaves' own: they stream on up the trail
   const forward = new THREE.Vector3();
   const size = new THREE.Vector2();
 
   // velocity is -1..1; the faster the run, the faster everything streams past
-  function update(time, dt, camera, renderer, velocity, progress, fogDensity) {
+  // heading: the way the trail runs ahead (toward the next stop)
+  function update(time, dt, camera, renderer, velocity, progress, fogDensity, heading) {
+    drift.addScaledVector(heading, p.guide * dt);
+    drift.set(drift.x % p.box[0], 0, drift.z % p.box[2]);
     camera.getWorldDirection(forward);
     flow.addScaledVector(forward, -Math.abs(velocity) * p.rush * dt);
     // Keep it inside one box length: the shader wraps anyway, and small numbers stay precise
@@ -159,6 +163,7 @@ export function createParticles(world, tier) {
       const u = field.uniforms;
       u.uCamera.value.copy(camera.position).y += p.box[1] * 0.3; // most of the box sits above eye level
       u.uFlow.value.copy(flow);
+      if (field === leaves) u.uFlow.value.add(drift);
       u.uTime.value = time;
       u.uPixels.value = pixels;
     }

@@ -4,7 +4,7 @@ import { createRng } from '../../utils/random.js';
 import { getFlatMaterial, getSoftMaterial } from '../textures.js';
 import { buildPineGeometry } from '../trees/pine.js';
 import { createBearModel } from './bearModel.js';
-import { buildBoard, createBoardTexture, drawSignText } from './welcomeSign.js';
+import { buildBoard, createBoardTexture, drawNumber } from './welcomeSign.js';
 import { blob, mergedBlobs } from './squirrel.js';
 
 // The special checkpoint: a bear has chased a squirrel up a pine, and the
@@ -21,7 +21,7 @@ export function createTreeStop(stop, number, palette) {
   group.add(pine);
 
   const texture = createBoardTexture(512, Math.round((512 * s.height) / s.width), palette, stop.id, (ctx, w, h) => {
-    drawSignText(ctx, String(number), palette, { x: w * 0.2, y: h * 0.14, width: w * 0.6, height: h * 0.72 }, 1);
+    drawNumber(ctx, number, palette, w, h);
   });
   const board = buildBoard(texture, palette, s.width, s.height, 0.08);
   board.position.set(0, t.boardHeight, t.trunk + 0.05);

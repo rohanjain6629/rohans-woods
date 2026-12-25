@@ -3,7 +3,7 @@ import { config } from '../../config.js';
 import { hash2, lerp } from '../../utils/random.js';
 import { displace, hashPoint, paint, prepare } from '../../utils/geometry.js';
 import { getFlatMaterial } from '../textures.js';
-import { buildBoard, buildPost, createBoardTexture, createWelcomeSign, drawSignText } from './welcomeSign.js';
+import { buildBoard, buildPost, createBoardTexture, createWelcomeSign, drawNumber } from './welcomeSign.js';
 import { createLookout, lookoutSpot } from './lookout.js';
 import { createTreeStop } from './treeStop.js';
 
@@ -35,7 +35,7 @@ export function createCheckpoint(stop, number, palette) {
   const group = new THREE.Group();
 
   const texture = createBoardTexture(512, Math.round((512 * s.height) / s.width), palette, stop.id, (ctx, w, h) => {
-    drawSignText(ctx, String(number), palette, { x: w * 0.2, y: h * 0.14, width: w * 0.6, height: h * 0.72 }, 1);
+    drawNumber(ctx, number, palette, w, h);
   });
   const board = buildBoard(texture, palette, s.width, s.height, 0.08);
   board.position.set(0, s.postHeight - s.height / 2 - 0.12, 0.13);
@@ -92,7 +92,8 @@ export function layoutStops(stops, trail, meadow) {
     const viewer = trail.curve.getPointAt(stop.t);
     side.set(-tangent.x, 0, -tangent.z).normalize();
     side.lerp(tangent.set(viewer.x - point.x, 0, viewer.z - point.z).normalize(), 0.45);
-    return { x: point.x, z: point.z, facing: Math.atan2(side.x, side.z), viewer };
+    const farViewer = stop.type === 'checkpoint' ? trail.curve.getPointAt(Math.max(0, stop.t - config.stops.seenFrom / trail.length)) : null;
+    return { x: point.x, z: point.z, facing: Math.atan2(side.x, side.z), viewer, farViewer };
   });
 
   // Circles nothing tall may be planted in: each prop, and stepping stones
@@ -105,8 +106,27 @@ export function layoutStops(stops, trail, meadow) {
     for (const f of [0.25, 0.5, 0.75]) {
       keepClear.push({ x: spot.viewer.x + (spot.x - spot.viewer.x) * f, z: spot.viewer.z + (spot.z - spot.viewer.z) * f, r: 1.8 });
     }
+    // ...and from further back, so the sign shows well before the stop
+    if (spot.farViewer) {
+      for (const f of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+        keepClear.push({ x: spot.farViewer.x + (spot.x - spot.farViewer.x) * f, z: spot.farViewer.z + (spot.z - spot.farViewer.z) * f, r: 2.4 });
+      }
+    }
   }
-  return { spots, keepClear };
+  // Where the stone stacks go, kept clear so they aren't buried in ferns
+  const stacks = [];
+  stops.forEach((stop, i) => {
+    if (stop.type !== 'checkpoint') return;
+    const u = Math.max(0, stop.t - config.stops.stackBefore / trail.length);
+    trail.curve.getPointAt(u, point);
+    trail.curve.getTangentAt(u, tangent);
+    const length = Math.hypot(tangent.x, tangent.z);
+    const offset = config.stops.stackOffset * (i % 2 === 0 ? 1 : -1); // the same side as the sign
+    const stack = { x: point.x - (tangent.z / length) * offset, z: point.z + (tangent.x / length) * offset };
+    stacks.push(stack);
+    keepClear.push({ ...stack, r: 2.6 });
+  });
+  return { spots, keepClear, stacks };
 }
 
 // Builds the prop for every stop in stops.js and stands it at its spot.
@@ -151,6 +171,17 @@ export function createStops(stops, world, layout) {
     group.add(prop);
     // The lookout's target is the poster wall inside the cab
     targets.push(stop.type === 'end' ? world.ascent.gaze : new THREE.Vector3(spot.x, prop.position.y + lookHeight, spot.z));
+  });
+
+  // A taller stack of stones beside the trail a little before each checkpoint:
+  // "something's coming up", with no words
+  layout.stacks.forEach(({ x, z }, i) => {
+    const stack = buildCairn(palette, 91 + i);
+    stack.scale.setScalar(config.stops.stackSize);
+    stack.children.forEach((stone, k) => (stone.position.y = -0.05 * k)); // settle them onto each other
+    stack.position.set(x, terrain.heightAt(x, z), z);
+    stack.rotation.y = (i + 1) * 1.7;
+    group.add(stack);
   });
 
   return { group, targets, posters };

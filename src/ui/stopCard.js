@@ -23,7 +23,7 @@ function goLabel(stop) {
 //   onClose: the X or Esc. onGo: the card's button (defaults to closing).
 //   goText(stop): overrides what the button says. hintText(stop): overrides the stop's hint.
 //   onLogbook: the "read the ranger's logbook" link, shown on stops that have a `logbook` label.
-export function createStopCard(container, stops, { onClose, onGo = onClose, goText = goLabel, hintText = () => null, onLogbook }) {
+export function createStopCard(container, stops, { onClose, onGo = onClose, goText = goLabel, hintText = () => null, onLogbook, visited = new Set() }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'stop-backdrop';
 
@@ -37,6 +37,7 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     <button class="stop-card__close" type="button" aria-label="Close">&times;</button>
     <img class="stop-card__photo" alt="" width="96" height="96" hidden />
     <p class="stop-card__label"></p>
+    <ol class="stop-card__stamps" aria-hidden="true"></ol>
     <h2 class="stop-card__title" id="stop-card-title"></h2>
     <ul class="stop-card__facts"></ul>
     <p class="stop-card__blurb"></p>
@@ -58,6 +59,7 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     logbook: card.querySelector('.stop-card__logbook'),
     photo: card.querySelector('.stop-card__photo'),
     facts: card.querySelector('.stop-card__facts'),
+    stamps: card.querySelector('.stop-card__stamps'),
   };
   let isOpen = false;
   let returnFocus = null;
@@ -74,6 +76,18 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     card.dataset.type = stop.type;
     parts.label.textContent = label(stop, stops);
     parts.title.textContent = stop.title;
+    // A stamp for every checkpoint seen so far; this one lands as the card rises
+    const checkpoints = stops.filter((s) => s.type === 'checkpoint');
+    parts.stamps.hidden = stop.type !== 'checkpoint';
+    parts.stamps.replaceChildren(
+      ...checkpoints.map((s, i) => {
+        const item = document.createElement('li');
+        item.textContent = String(i + 1);
+        item.classList.toggle('is-done', visited.has(stops.indexOf(s)));
+        item.classList.toggle('is-new', s === stop);
+        return item;
+      }),
+    );
     parts.blurb.textContent = stop.blurb ?? '';
     parts.blurb.hidden = !stop.blurb;
     parts.go.textContent = goText(stop) ?? goLabel(stop);
