@@ -167,8 +167,10 @@ export function createParticles(world, tier) {
       u.uTime.value = time;
       u.uPixels.value = pixels;
     }
-    dust.uniforms.uSize.value = p.dustSize;
-    dust.uniforms.uOpacity.value = p.dustOpacity;
+    // Brighter motes at the trailhead, settling as the run starts
+    const welcome = 1 + p.trailheadDust * (1 - smoothstep(0, 0.04, progress));
+    dust.uniforms.uSize.value = p.dustSize * welcome;
+    dust.uniforms.uOpacity.value = p.dustOpacity * welcome;
     leaves.uniforms.uSize.value = p.leafSize;
     leaves.uniforms.uOpacity.value = inForest;
     leaves.uniforms.uFogDensity.value = fogDensity;

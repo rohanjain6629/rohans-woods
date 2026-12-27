@@ -41,6 +41,14 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     <h2 class="stop-card__title" id="stop-card-title"></h2>
     <ul class="stop-card__facts"></ul>
     <p class="stop-card__blurb"></p>
+    <div class="stop-card__story">
+      <figure class="stop-card__figure">
+        <img class="stop-card__picture" alt="" hidden />
+        <div class="stop-card__picture stop-card__picture--empty" aria-hidden="true">Photo coming soon</div>
+        <figcaption class="stop-card__caption"></figcaption>
+      </figure>
+      <ul class="stop-card__bullets"></ul>
+    </div>
     <ul class="stop-card__links"></ul>
     <p class="stop-card__hint"></p>
     <button class="stop-card__go" type="button"></button>
@@ -60,6 +68,11 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     photo: card.querySelector('.stop-card__photo'),
     facts: card.querySelector('.stop-card__facts'),
     stamps: card.querySelector('.stop-card__stamps'),
+    story: card.querySelector('.stop-card__story'),
+    picture: card.querySelector('img.stop-card__picture'),
+    noPicture: card.querySelector('.stop-card__picture--empty'),
+    bullets: card.querySelector('.stop-card__bullets'),
+    caption: card.querySelector('.stop-card__caption'),
   };
   let isOpen = false;
   let returnFocus = null;
@@ -90,6 +103,34 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     );
     parts.blurb.textContent = stop.blurb ?? '';
     parts.blurb.hidden = !stop.blurb;
+    // A checkpoint's story: its picture, with what Rohan did beside it
+    parts.story.hidden = !stop.bullets?.length;
+    parts.story.classList.toggle('is-wide', Boolean(stop.wide));
+    parts.picture.hidden = !stop.picture;
+    parts.noPicture.hidden = Boolean(stop.picture);
+    if (stop.picture) {
+      parts.picture.src = stop.picture;
+      parts.picture.alt = stop.title;
+    } else {
+      parts.picture.removeAttribute('src');
+    }
+    parts.caption.textContent = stop.captionHref ? '' : (stop.caption ?? '');
+    if (stop.captionHref) {
+      const a = document.createElement('a');
+      a.textContent = stop.caption;
+      a.href = stop.captionHref;
+      a.target = '_blank';
+      a.rel = 'noopener';
+      parts.caption.append(a);
+    }
+    parts.caption.hidden = !stop.caption;
+    parts.bullets.replaceChildren(
+      ...(stop.bullets ?? []).map((bullet) => {
+        const item = document.createElement('li');
+        item.textContent = bullet;
+        return item;
+      }),
+    );
     parts.go.textContent = goText(stop) ?? goLabel(stop);
     const hint = hintText(stop) ?? stop.hint;
     parts.hint.textContent = hint ?? '';
@@ -105,7 +146,18 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     parts.facts.replaceChildren(
       ...(stop.facts ?? []).map((fact) => {
         const item = document.createElement('li');
-        item.textContent = fact;
+        const text = fact.replace(' · ', '\n'); // on the card, the dot becomes a line break
+        const href = stop.factLinks?.[fact];
+        if (href) {
+          const a = document.createElement('a');
+          a.textContent = `${text} \u2197`;
+          a.href = href;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          item.append(a);
+        } else {
+          item.textContent = text;
+        }
         return item;
       }),
     );

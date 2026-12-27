@@ -35,7 +35,7 @@ export function createLogbook(container, stops, { onGo, onOpen, onClose }) {
   book.hidden = true;
   backdrop.hidden = true;
 
-  const facts = (welcome?.facts ?? []).map((f) => `<li>${escape(f)}</li>`).join('');
+  const facts = [...(welcome?.facts ?? []), ...(welcome?.logFacts ?? [])].map((f) => `<li>${escape(f)}</li>`).join('');
   let number = 0;
   const entries = stops
     .map((stop, i) => {

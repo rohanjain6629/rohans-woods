@@ -85,15 +85,19 @@ export function createTrailMap(container, stops, route, towerSpot, { onJump }) {
   // The trail, and on top of it the part already run
   const samples = 160;
   let d = '';
+  const run = [0]; // how long the drawn line is at each sample
+  let last;
   for (let i = 0; i <= samples; i++) {
     const [x, y] = at(i / samples);
+    if (last) run.push(run[i - 1] + Math.hypot(x - last[0], y - last[1]));
+    last = [x, y];
     d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`;
   }
   const [towerX, towerY] = place(towerSpot.x, towerSpot.z);
   d += `L${towerX.toFixed(1)} ${towerY.toFixed(1)}`;
   svg('path', { d, class: 'trail-map__trail' }, art);
   const done = svg('path', { d, class: 'trail-map__done', pathLength: 1 }, art);
-  const total = done.getTotalLength();
+  const total = run[samples] + Math.hypot(towerX - last[0], towerY - last[1]);
 
   const bear = svg('g', { class: 'trail-map__bear' }, art);
   svg('circle', { cx: -3.2, cy: -3.4, r: 2 }, bear);
@@ -158,12 +162,26 @@ export function createTrailMap(container, stops, route, towerSpot, { onJump }) {
   function update(progress, current, visited) {
     if (Math.abs(progress - lastProgress) > 1e-4) {
       lastProgress = progress;
-      // On the climb the marker walks the last leg, from the trail's end to the tower
-      const onTrail = (total - Math.hypot(towerX - at(1)[0], towerY - at(1)[1])) / total;
-      const f = progress <= 1 ? progress * onTrail : lerp(onTrail, 1, (progress - 1) / (route.max - 1));
-      done.style.strokeDasharray = `${f.toFixed(4)} 1`;
-      const p = done.getPointAtLength(f * total);
-      bear.setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+      // The marker is placed the same way as the stops' buttons. The drawn line's
+      // bends are exaggerated, so its length isn't in step with the trail's:
+      // `run` says how much of the line is behind the bear
+      let x, y, length;
+      if (progress <= 1) {
+        const k = Math.max(0, progress) * samples;
+        const i = Math.min(Math.floor(k), samples - 1);
+        length = lerp(run[i], run[i + 1], k - i);
+        [x, y] = at(Math.max(0, progress));
+      } else {
+        // On the climb it walks the last leg, from the trail's end to the tower
+        const f = Math.min((progress - 1) / (route.max - 1), 1);
+        const end = at(1);
+        length = lerp(run[samples], total, f);
+        [x, y] = [lerp(end[0], towerX, f), lerp(end[1], towerY, f)];
+      }
+      done.style.strokeDasharray = `${(length / total).toFixed(4)} 1`;
+      bear.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+      // Standing on a stop, its button (which covers the marker) fills in
+      buttons.forEach((button, i) => button.classList.toggle('is-here', Math.abs(progress - stops[i].t) * route.trailLength < 2));
     }
     if (current !== lastCurrent) {
       lastCurrent = current;

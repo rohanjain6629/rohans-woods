@@ -229,7 +229,7 @@ export const stops = [
 
 A checkpoint can carry `prop: 'tree'` to use the special tree stop (a bear has chased a squirrel up a pine, and the numbered board is nailed to the trunk) instead of the usual post and cairn. `stop-4` uses it for now.
 
-Extra fields: the welcome stop carries `name`, `photo`, `facts` (shown on the trailhead board, the welcome card and the logbook), `hint` and `logbook` (the welcome card's link to the logbook). Every other stop carries `log`, its one line in the ranger's logbook.
+Extra fields: the welcome stop carries `name`, `photo`, `facts` (shown on the trailhead board, the welcome card and the logbook), `hint` and `logbook` (the welcome card's link to the logbook), plus `logFacts` (extra lines only the logbook lists). Checkpoints carry `picture` and `bullets`, shown side by side on the card. Every other stop carries `log`, its one line in the ranger's logbook.
 
 **Never invent achievement content.** The checkpoints are drafted from Rohan's Fall 2026 résumé and Distill's own site, at his request; every fact comes from those. Anything still unknown stays `TODO`.
 
@@ -237,7 +237,7 @@ Extra fields: the welcome stop carries `name`, `photo`, `facts` (shown on the tr
 
 ## Visitor touches and life (added after the December 2026 review)
 
-- **Always on screen:** résumé and LinkedIn (`ui/quickLinks.js`); progress stamps on the map and checkpoint cards; a scroll cue in the logbook; the welcome card is a bottom sheet on phones; phones are capped at `config.phoneFps`.
+- **Always on screen:** résumé and LinkedIn (`ui/quickLinks.js`; hidden while the welcome card, which has both, is open); progress stamps on the map and checkpoint cards; a scroll cue in the logbook; the welcome card is a bottom sheet on phones; phones are capped at `config.phoneFps`.
 - **Wayfinding:** cream sign faces with a cleared view from `config.stops.seenFrom`, a stone stack before each checkpoint, leaves drifting up the trail.
 - **Wildlife:** bears turn their heads and watch a visitor, else graze / sniff / look about; salmon school and splash; flocks burst from the grass (`scene/birds.js`); paw tracks and dropped berries by the bushes.
 - **Forest:** near-trail logs, stumps and leaf litter; feathered worn trail edges; camp scenes (`scene/props/camps.js`).

@@ -529,6 +529,7 @@ export const config = {
     box: [40, 14, 40], // the volume around the camera that particles wrap inside
     dustSize: 0.045,
     dustOpacity: 0.45,
+    trailheadDust: 0.9, // extra dust glow at the welcome card: opacity and size, as a fraction on top
     leafSize: 0.13,
     rush: 5, // extra drift past the camera at a full sprint
     guide: 1.7, // leaves drift this fast up the trail, toward the next stop (units per second)
@@ -652,7 +653,6 @@ export const config = {
     lookYaw: 14, // degrees the mouse's position turns the view inside the cab
     lookPitch: 6,
     dragTurn: 2.4, // radians turned by dragging across the whole window
-    dragMax: 165, // degrees: how far round a drag can turn the view
     lookDamping: 4,
   },
 

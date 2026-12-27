@@ -327,7 +327,8 @@ window.addEventListener('pointermove', (event) => {
     pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
   }
   if (pointer.last !== null) {
-    const limit = THREE.MathUtils.degToRad(route.inside(progress) > 0.5 ? config.lookout.dragMax : config.look.dragMax);
+    // No stop in the cab: it turns right round, as many times as you like
+    const limit = route.inside(progress) > 0.5 ? Infinity : THREE.MathUtils.degToRad(config.look.dragMax);
     const turned = ((event.clientX - pointer.last) / window.innerWidth) * config.lookout.dragTurn;
     pointer.drag = clamp(pointer.drag + turned, -limit, limit);
     pointer.last = event.clientX;
@@ -440,6 +441,12 @@ renderer.setAnimationLoop((now) => {
   const side = reduced ? 0 : Math.sign(pointer.x) * Math.max(0, Math.abs(pointer.x) - dead) / (1 - dead);
   if (inside < 0.5 && pointer.last === null) pointer.drag = 0; // letting go of a drag faces forward again
   const turnTo = lerp(config.look.yaw * side, L.lookYaw * pointer.x, inside);
+  // A whole turn looks the same as none, so take it off both (no unwinding later)
+  if (Math.abs(pointer.drag) > Math.PI) {
+    const whole = Math.sign(pointer.drag) * Math.PI * 2;
+    pointer.drag -= whole;
+    around.yaw -= whole;
+  }
   const yaw = (1 - hold) * (-THREE.MathUtils.degToRad(turnTo) + pointer.drag);
   around.yaw += (yaw - around.yaw) * (1 - Math.exp(-config.look.damping * dt));
   around.pitch += (free * THREE.MathUtils.degToRad(L.lookPitch) * -pointer.y - around.pitch) * settle;
@@ -517,7 +524,10 @@ renderer.setAnimationLoop((now) => {
   else renderer.render(scene, rig.camera);
 
   // The woods are on screen: lift the loading cover (after a second frame, so shaders are compiled)
-  if (++frames === 2) document.getElementById('loading')?.classList.add('is-done');
+  if (++frames === 2) {
+    document.getElementById('loading')?.classList.add('is-done');
+    document.getElementById('ui')?.classList.add('is-arrived');
+  }
 });
 
 // --- Dev tuning panel (?debug). Add &p=0.5 to start partway down the trail. ---
