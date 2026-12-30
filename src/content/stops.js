@@ -31,7 +31,7 @@ export const stops = [
       { label: 'LinkedIn', href: 'https://www.linkedin.com/in/rohanajain/' },
     ],
   },
-  // Each card shows `picture` (a file in public/) beside `bullets`; until a
+  // Each card shows `picture` (a file in public/) beside `text` or `bullets`; until a
   // picture is set, the card holds its place with an empty frame.
   {
     id: 'stop-1',
@@ -40,11 +40,7 @@ export const stops = [
     title: 'Distill',
     // TODO (Rohan): your role, and a user number
     picture: '/distill.jpg',
-    bullets: [
-      'A wellness app, live with real users',
-      'Shows which supplements, classes, subscriptions and habits to drop',
-      'Builds a personal ritual from what you keep',
-    ],
+    text: "There's way too much noise. How do you make sense of it all? I built Distill, a wellness app that shows which supplements, classes, subscriptions and habits actually benefit you. Everyone tells you to add more, so Distill does the opposite: it helps you cut what isn't working. Then it turns what you keep into a personal ritual that updates daily, so you feel more like your best self. Check out our website!",
     log: 'A wellness app that cuts the noise · live with real users',
     caption: 'distillthenoise.com',
     captionHref: 'https://distillthenoise.com/',
@@ -57,11 +53,7 @@ export const stops = [
     title: 'Milaana Gluten-Free Bakery',
     picture: '/milaana.jpg',
     caption: "Brohan's Brownies",
-    bullets: [
-      'Founded and run a gluten-free bakery',
-      'Created a flour blend that swaps 1-for-1 with wheat flour',
-      'Sold 200+ brownies, cookies and cakes at a 60% gross margin',
-    ],
+    text: "Gluten-free food kinda sucks. Either it doesn't taste good, the texture is off, or it's INSANELY expensive. Experimenting at home, I created a flour blend that's a 1-for-1 substitute for wheat flour, and started my own bakery! I've sold 200+ brownies, cookies, and cakes at a 60% gross margin. They're so good you won't even know they're gluten-free.",
     log: 'Founded a gluten-free bakery · 200+ sold at a 60% gross margin',
     links: [],
   },
@@ -73,11 +65,7 @@ export const stops = [
     picture: '/iherb.jpg',
     caption: 'iHerb Project Social',
     wide: true, // a landscape picture gets a wider column
-    bullets: [
-      'Product consultant',
-      "Built an LLM evaluation pipeline for the shopping chatbot's answers",
-      'Wrote security tests against jailbreaks, prompt injection and data extraction',
-    ],
+    text: "How do you ensure chatbots don't give you bad advice? As a product consultant at iHerb, I help keep their shopping bot honest. I built a pipeline that checks answers for unsupported claims, wrote tests that try to break it with jailbreaks and prompt injection, and prototyped fixes.",
     log: 'Product consultant · LLM evaluation pipeline and AI security tests',
     links: [],
   },
@@ -91,11 +79,7 @@ export const stops = [
     picture: '/econ-club.jpg',
     wide: true,
     caption: 'Honored by Illinois State Treasurer Mike Frerichs',
-    bullets: [
-      'Founded the club and taught 40+ members economics and personal finance',
-      'Captained two Illinois state championships in the National Personal Finance Challenge',
-      'Top 10 nationally at the Northwestern Economics Tournament',
-    ],
+    text: "I founded the club, taught 40+ members economics and personal finance, and captained our team to back-to-back Illinois State Championship titles in the National Personal Finance Challenge, my school's first! Placing in the top 50 nationally at the US Economics Olympiad was incredible, but best of all? My school now has the resources to keep competing and growing without me.",
     log: 'Founded it, 40+ members · 2× Illinois state champions',
     links: [],
   },

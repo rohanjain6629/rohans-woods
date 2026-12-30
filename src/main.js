@@ -40,6 +40,7 @@ import { createStopEasing } from './camera/stopEasing.js';
 import { createStopCard, isReady } from './ui/stopCard.js';
 import { createQuickLinks } from './ui/quickLinks.js';
 import { createLookoutThings } from './ui/lookoutThings.js';
+import { createSasquatch } from './scene/props/sasquatch.js';
 import { campClearings, createCamps } from './scene/props/camps.js';
 import { createLogbook } from './ui/logbook.js';
 import { createTrailMap } from './ui/trailMap.js';
@@ -116,6 +117,7 @@ const mist = createMist(world, tier);
 const waterfall = createWaterfall(world);
 const salmon = createSalmonRun(world);
 const birds = createBirds(world, { still: reduced });
+const sasquatch = createSasquatch(world, stopLayout.spots[endIndex], { still: reduced });
 scene.add(
   terrain.mesh,
   createTrailRibbon(trail, terrain, palette),
@@ -128,6 +130,7 @@ scene.add(
   waterfall.group,
   salmon.group,
   birds.group,
+  sasquatch.group,
   createBerryBushes(world),
   createCamps(world),
   stopProps.group,
@@ -478,6 +481,12 @@ renderer.setAnimationLoop((now) => {
     rig.camera.fov = lerp(rig.camera.fov, config.lookout.binocularFov, zoom);
     rig.camera.updateProjectionMatrix();
   }
+  // They're trained on a particular tree
+  if (things.looking()) {
+    rig.camera.position.copy(sasquatch.eye);
+    rig.camera.lookAt(sasquatch.aim);
+  }
+  sasquatch.update(things.looking(), time);
   // How fast the view is turning, which the paws lag behind next frame
   rig.camera.getWorldDirection(facing);
   const viewYaw = Math.atan2(-facing.x, -facing.z);

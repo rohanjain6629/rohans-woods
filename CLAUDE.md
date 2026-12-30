@@ -96,6 +96,7 @@ rohans-woods/
     │       ├── lookout.js     # fire lookout tower (stilts, stair, cab, interior) + the climb path into it
     │       ├── poster.js      # CanvasTexture posters for the lookout's links
     │       ├── bearModel.js   # a whole low-poly bear with four jointed legs (background bears, the tree stop)
+    │       ├── sasquatch.js       # our own Sasquatch, peeking from a pine; seen only through the lookout's binoculars
     │       ├── treeStop.js    # the special checkpoint: a bear has chased a squirrel up a pine
     │       └── squirrel.js    # faceted-blob helpers for small creatures
     │   ├── bears.js           # background bears walking their own loops beside the trail
@@ -229,7 +230,7 @@ export const stops = [
 
 A checkpoint can carry `prop: 'tree'` to use the special tree stop (a bear has chased a squirrel up a pine, and the numbered board is nailed to the trunk) instead of the usual post and cairn. `stop-4` uses it for now.
 
-Extra fields: the welcome stop carries `name`, `photo`, `facts` (shown on the trailhead board, the welcome card and the logbook), `hint` and `logbook` (the welcome card's link to the logbook), plus `logFacts` (extra lines only the logbook lists). Checkpoints carry `picture` and `bullets`, shown side by side on the card. Every other stop carries `log`, its one line in the ranger's logbook.
+Extra fields: the welcome stop carries `name`, `photo`, `facts` (shown on the trailhead board, the welcome card and the logbook), `hint` and `logbook` (the welcome card's link to the logbook), plus `logFacts` (extra lines only the logbook lists). Checkpoints carry `picture` and `text` (a short first-person paragraph in Rohan's words; `bullets` also works), shown side by side on the card. Every other stop carries `log`, its one line in the ranger's logbook.
 
 **Never invent achievement content.** The checkpoints are drafted from Rohan's Fall 2026 résumé and Distill's own site, at his request; every fact comes from those. Anything still unknown stays `TODO`.
 

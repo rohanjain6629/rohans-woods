@@ -647,7 +647,7 @@ export const config = {
     // Inside
     lamp: 9, // lantern light intensity
     lampReach: 11,
-    binocularFov: 20, // the view through the binoculars
+    binocularFov: 14, // the view through the binoculars
     glass: 0.1, // window pane opacity
     poster: { width: 0.5, height: 0.68 },
     lookYaw: 14, // degrees the mouse's position turns the view inside the cab

@@ -65,5 +65,5 @@ export function createLookoutThings(container, things, camera, actions) {
     return zoom;
   }
 
-  return { update };
+  return { update, looking: () => looking };
 }

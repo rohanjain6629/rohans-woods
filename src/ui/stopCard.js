@@ -47,6 +47,7 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
         <div class="stop-card__picture stop-card__picture--empty" aria-hidden="true">Photo coming soon</div>
         <figcaption class="stop-card__caption"></figcaption>
       </figure>
+      <p class="stop-card__text"></p>
       <ul class="stop-card__bullets"></ul>
     </div>
     <ul class="stop-card__links"></ul>
@@ -71,6 +72,7 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     story: card.querySelector('.stop-card__story'),
     picture: card.querySelector('img.stop-card__picture'),
     noPicture: card.querySelector('.stop-card__picture--empty'),
+    text: card.querySelector('.stop-card__text'),
     bullets: card.querySelector('.stop-card__bullets'),
     caption: card.querySelector('.stop-card__caption'),
   };
@@ -104,7 +106,10 @@ export function createStopCard(container, stops, { onClose, onGo = onClose, goTe
     parts.blurb.textContent = stop.blurb ?? '';
     parts.blurb.hidden = !stop.blurb;
     // A checkpoint's story: its picture, with what Rohan did beside it
-    parts.story.hidden = !stop.bullets?.length;
+    parts.story.hidden = !stop.bullets?.length && !stop.text;
+    parts.text.textContent = stop.text ?? '';
+    parts.text.hidden = !stop.text;
+    parts.bullets.hidden = !stop.bullets?.length;
     parts.story.classList.toggle('is-wide', Boolean(stop.wide));
     parts.picture.hidden = !stop.picture;
     parts.noPicture.hidden = Boolean(stop.picture);
