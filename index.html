@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Rohan Jain · Rohan's Woods</title>
     <meta name="description" content="Rohan Jain: UC Berkeley Haas Business + Statistics. Run the trail through his woods to see what he's built, or open the ranger's logbook for the quick read." />
+    <link rel="canonical" href="https://www.rohanjain.work/" />
+    <script type="application/ld+json">%PERSON%</script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/rohan.jpg" />
     <meta name="theme-color" content="#F2DBA4" />
@@ -20,6 +22,15 @@
     <meta property="og:image:alt" content="A trailhead board in a stylized forest: Welcome to Rohan's Woods, with Rohan's photo" />
     <meta name="twitter:card" content="summary_large_image" />
     <style>
+      /* Read by search engines and screen readers, never seen */
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
       /* The loading cover is styled here so it paints before any script arrives */
       #loading {
         position: fixed;
@@ -71,6 +82,7 @@
       <p>Finding the trailhead</p>
     </div>
     <noscript><p style="position: fixed; inset: 0; z-index: 11; display: grid; place-content: center; margin: 0; background: #f5ead0; font: 1rem system-ui, sans-serif;">Rohan's Woods needs JavaScript to draw the forest.</p></noscript>
+    %SUMMARY%
     <canvas id="scene" aria-hidden="true"></canvas>
 
     <!-- HTML overlays (stop card, later the trail map) mount here. -->
