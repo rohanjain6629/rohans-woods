@@ -289,7 +289,7 @@ Do these in order. Each phase must end with something that runs. Commit at the e
 - [ ] Wire in Rohan's bear animation notes
 - [x] Extra bears in the scene (1–2 background bears running or ambling). One in the aspen grove, one in the meadow (`config.bears.roam`)
 - [x] Special stop: a bear chases something up a tree, and that tree is a checkpoint (`prop: 'tree'`, a squirrel)
-- [ ] Custom domain on Vercel
+- [x] Custom domain on Vercel (rohanjain.work, registered at Porkbun)
 - [ ] Résumé PDF + contact links for the lookout. _Résumé, email (berkeley.edu) and LinkedIn are in; GitHub is still TODO._
 
 ## Working rules for Claude Code
