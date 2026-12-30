@@ -583,6 +583,7 @@ export const config = {
     lookoutDistance: 20, // tower stands this far past the end of the trail
     slowZone: 18, // the camera turns toward a stop's prop over this distance; a stop re-arms once the bear is this far clear
     openRange: 1.5, // the stop card opens within this distance of a stop
+    welcomeRearm: 2, // the welcome card comes back after even a short run out (keep above openRange)
     lookStrength: 0.65, // how far the camera turns toward the stop's prop
     lookRelease: 6, // it lets go over this distance past the stop
     holdDamping: 5, // how briskly the card and paws rise and drop

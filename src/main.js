@@ -201,7 +201,12 @@ const logbook = createLogbook(ui, journey, {
     closeCard(false);
     scroll.lock(scroll.progress);
   },
-  onClose: () => scroll.unlock(),
+  onClose: (going) => {
+    scroll.unlock();
+    // Shutting the logbook back at the trailhead returns to the welcome card
+    const home = journey.findIndex((s) => s.type === 'welcome');
+    if (!going && Math.abs(progress - journey[home].t) * trail.length < config.stops.welcomeRearm) armed[home] = true;
+  },
 });
 createQuickLinks(ui, journey);
 const links = createLookoutLinks(ui, stopProps.posters, rig.camera, { onFocus: () => (pointer.drag = 0) });
@@ -282,7 +287,8 @@ function distanceToNextStop(u, direction) {
 
 function updateStopCard(stop, dt) {
   journey.forEach((s, i) => {
-    if (Math.abs(progress - s.t) * trail.length > config.stops.slowZone) armed[i] = true;
+    const clear = s.type === 'welcome' ? config.stops.welcomeRearm : config.stops.slowZone;
+    if (Math.abs(progress - s.t) * trail.length > clear) armed[i] = true;
   });
 
   // Arrived = within reach of the stop, or ran clean through it since the last frame

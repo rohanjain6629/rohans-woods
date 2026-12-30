@@ -102,12 +102,13 @@ export function createLogbook(container, stops, { onGo, onOpen, onClose }) {
     book.querySelector('.logbook__close').focus({ preventScroll: true });
   }
 
-  function close() {
+  // going: closing only to travel to a stop
+  function close(going) {
     if (!isOpen) return;
     isOpen = false;
     book.hidden = backdrop.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
-    onClose?.();
+    onClose?.(going === true);
     returnFocus?.focus?.({ preventScroll: true });
   }
 
@@ -117,7 +118,7 @@ export function createLogbook(container, stops, { onGo, onOpen, onClose }) {
   book.addEventListener('click', (event) => {
     const go = event.target.closest('.logbook__go');
     if (!go) return;
-    close();
+    close(true);
     onGo(Number(go.dataset.index));
   });
   document.addEventListener('keydown', (event) => {
